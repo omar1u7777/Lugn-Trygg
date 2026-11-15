@@ -1772,7 +1772,8 @@ class TestPurgeUserDataCompleteness:
         fake_db = self._fake_db(hit)
         with patch.object(pr, "db", fake_db), \
                 patch.object(pr, "auth", None), \
-                patch.object(pr, "audit_log"):
+                patch.object(pr, "audit_log"), \
+                patch.object(pr, "delete_user_files", return_value=0):
             pr.purge_user_data("user-abcdef123456")
 
         for expected in (
@@ -1816,7 +1817,8 @@ class TestPurgeUserDataCompleteness:
         fake_db.collection.side_effect = lambda name: FakeCollection(name)
         with patch.object(pr, "db", fake_db), \
                 patch.object(pr, "auth", None), \
-                patch.object(pr, "audit_log"):
+                patch.object(pr, "audit_log"), \
+                patch.object(pr, "delete_user_files", return_value=0):
             pr.purge_user_data("user-abcdef123456")
 
         assert "webauthn_challenges" in checked_docs
@@ -1891,7 +1893,8 @@ class TestPurgeUserDataCompleteness:
         fake_db.collection.side_effect = lambda name: FakeCollection(name)
         with patch.object(pr, "db", fake_db), \
                 patch.object(pr, "auth", None), \
-                patch.object(pr, "audit_log"):
+                patch.object(pr, "audit_log"), \
+                patch.object(pr, "delete_user_files", return_value=0):
             pr.purge_user_data("user-abcdef123456")
 
         assert "fitbit" in deleted_subcollections

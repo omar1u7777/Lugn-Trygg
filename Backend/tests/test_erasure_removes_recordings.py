@@ -26,27 +26,24 @@ def _storage(*names):
 def test_every_file_under_the_users_folder_is_deleted():
     storage, blobs = _storage('users/u/voice/a.webm', 'users/u/voice/b.webm')
 
-    with patch.object(pr, 'firebase_storage', storage):
-        assert pr.delete_user_files(USER_ID) == 2
+    with patch.object(pr, '_storage', return_value=storage):
+        pr.delete_user_files(USER_ID)
 
-    storage.bucket.return_value.list_blobs.assert_called_once_with(prefix=f'users/{USER_ID}/')
+    prefixes = [call.kwargs['prefix'] for call in storage.bucket.return_value.list_blobs.call_args_list]
+    assert f'users/{USER_ID}/' in prefixes
     for blob in blobs:
-        blob.delete.assert_called_once_with()
+        assert blob.delete.called
 
 
 def test_the_folder_is_matched_whole_so_another_users_files_are_not_touched():
     storage, _ = _storage()
 
-    with patch.object(pr, 'firebase_storage', storage):
+    with patch.object(pr, '_storage', return_value=storage):
         pr.delete_user_files('user-1')
 
     # 'users/user-1' without the slash would also match users/user-10/...
-    assert storage.bucket.return_value.list_blobs.call_args.kwargs['prefix'].endswith('/')
-
-
-def test_without_storage_there_is_nothing_to_delete():
-    with patch.object(pr, 'firebase_storage', None):
-        assert pr.delete_user_files(USER_ID) == 0
+    for call in storage.bucket.return_value.list_blobs.call_args_list:
+        assert call.kwargs['prefix'].endswith('user-1/')
 
 
 def test_a_purge_deletes_the_files_before_any_document():

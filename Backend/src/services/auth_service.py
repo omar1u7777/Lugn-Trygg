@@ -65,6 +65,7 @@ _auth: "_firebase_auth_type" = firebase_auth  # type: ignore[assignment]
 
 
 from src.utils.account_status import is_account_closed
+
 logger = logging.getLogger(__name__)
 
 # Sign-in error codes from Firebase that login_user acts on. The reply belongs

@@ -896,8 +896,21 @@ def delete_mood(mood_id: str) -> Response | tuple[Response, int]:
         if not mood_doc.exists:
             return APIResponse.not_found('Mood entry not found')
 
+        # The recording first, then the entry: if the bucket fails the entry
+        # is still there and still points at the file. Only a path in the
+        # user's own folder is acted on.
+        voice_path = (mood_doc.to_dict() or {}).get('voice_path')
+        if isinstance(voice_path, str) and voice_path.startswith(f"users/{user_id}/voice/"):
+            try:
+                firebase_storage.bucket().blob(voice_path).delete()
+            except Exception as storage_error:
+                # Already gone is done; anything else stops the delete.
+                if type(storage_error).__name__ != 'NotFound':
+                    raise
+
         # Delete the mood entry
         mood_ref.delete()
+        invalidate_mood_cache(user_id)
 
         # Audit log the deletion
         audit_log('mood_deleted', user_id, {'mood_id': mood_id})

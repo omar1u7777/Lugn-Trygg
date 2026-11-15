@@ -43,9 +43,10 @@ try:
 except ImportError:
     from ..config import FIREBASE_WEB_API_KEY
 
+from src.utils.account_status import mark_account_closed
+
 from ..config import COOKIE_SAMESITE, COOKIE_SECURE, REFRESH_TOKEN_EXPIRES
 
-from src.utils.account_status import mark_account_closed
 logger = logging.getLogger(__name__)
 
 # Firebase user IDs: alphanumeric, 28 chars typical
