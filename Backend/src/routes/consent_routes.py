@@ -93,7 +93,10 @@ def grant_bulk_consents():
                     else:
                         failed_consents.append(backend_type)
                 else:  # Explicitly denied - withdraw if exists
-                    consent_service.withdraw_consent(user_id, backend_type)
+                    # A withdrawal that did not save is a failure the person
+                    # has to hear about: they believe processing has stopped.
+                    if not consent_service.withdraw_consent(user_id, backend_type):
+                        failed_consents.append(backend_type)
 
         # Audit log
         audit_log(
@@ -113,11 +116,14 @@ def grant_bulk_consents():
             len(failed_consents),
         )
 
-        return APIResponse.success({
+        result = {
             'granted': granted_consents,
             'failed': failed_consents,
             'timestamp': datetime.now(UTC).isoformat()
-        }, "Samtycken uppdaterades")
+        }
+        if failed_consents:
+            return APIResponse.error("Alla samtycken kunde inte sparas", "CONSENT_NOT_SAVED", 500, result)
+        return APIResponse.success(result, "Samtycken uppdaterades")
 
     except Exception as e:
         logger.exception(f"Error granting bulk consents: {e}")

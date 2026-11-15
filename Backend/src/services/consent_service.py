@@ -265,6 +265,23 @@ class ConsentService:
             'missing_consents': missing_consents
         }
 
+    def withdrawn_consents(self, user_id: str, consent_types: list[str]) -> list[str]:
+        """Which of these consents the user has withdrawn.
+
+        For a route that only sometimes does the processing a consent covers
+        (a mood log with a recording), where the decorator below would gate
+        every request. Same rule as the decorator: only an explicit withdrawal
+        counts, and a consent store that cannot be read withdraws nothing.
+        """
+        withdrawn = []
+        for consent_type in consent_types:
+            try:
+                if self.check_consent(user_id, consent_type).get('withdrawn'):
+                    withdrawn.append(consent_type)
+            except Exception:
+                logger.warning("Consent status unavailable for %s", consent_type)
+        return withdrawn
+
     def require_consent(self, consent_types: list[str], strict: bool = False):
         """
         Decorator enforcing that the caller has not WITHDRAWN the given consents

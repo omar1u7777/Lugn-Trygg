@@ -26,6 +26,7 @@ from google.cloud.firestore import FieldFilter
 from src.firebase_config import db
 from src.services.audit_service import audit_log
 from src.services.auth_service import AuthService
+from src.services.consent_service import consent_service
 from src.services.mood_enrichment import schedule_sentiment_analysis
 from src.services.rate_limiting import rate_limit_by_endpoint
 from src.services.subscription_service import SubscriptionLimitError, SubscriptionService
@@ -345,6 +346,16 @@ def log_mood() -> Response | tuple[Response, int]:
                         )
             except Exception as dedup_err:
                 logger.warning(f"Dedup check failed (non-blocking): {dedup_err}")
+
+        # A recording is transcribed, analysed and stored. Someone who has
+        # withdrawn consent for voice or AI processing gets none of that.
+        if audio_file:
+            withdrawn = consent_service.withdrawn_consents(user_id, ['voice_processing', 'ai_processing'])
+            if withdrawn:
+                return APIResponse.error(
+                    'Voice logging requires consent that has been withdrawn',
+                    'CONSENT_WITHDRAWN', 403, {'withdrawn': withdrawn},
+                )
 
         plan_context = SubscriptionService.get_plan_context(user_data, user_id=user_id)
         try:

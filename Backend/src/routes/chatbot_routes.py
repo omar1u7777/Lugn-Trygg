@@ -1079,6 +1079,7 @@ Vad ligger dig varmast på hjärtat just nu? Att utforska dina känslor och tank
 @chatbot_bp.route("/session/close", methods=["POST", "OPTIONS"])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
+@consent_service.require_consent(['ai_processing'])
 def close_chat_session():
     """Generate and persist a summary of the just-ended session.
 

@@ -88,6 +88,21 @@ def _clear_refresh_cookie(response: Response) -> None:
     )
 
 
+def _registration_consents() -> dict:
+    from src.services.consent_service import consent_service
+
+    accepted_at = datetime.now(UTC).isoformat()
+    return {
+        kind: {
+            'granted': True,
+            'granted_at': accepted_at,
+            'version': consent_service.required_consents[kind]['version'],
+            'withdrawn': False,
+        }
+        for kind in ('terms_of_service', 'privacy_policy')
+    }
+
+
 def verify_current_password(email: str, password: str) -> bool:
     return _verify_current_password(email, password)
 
@@ -178,6 +193,10 @@ def register_user(validated_data: RegisterRequest) -> tuple[Response | str, int]
             'biometric_enabled': False,
             'language': 'sv',
             'login_method': 'email',
+            # What the person accepted to create the account, and when. The
+            # request is refused unless both boxes are ticked, and nothing
+            # kept a record that they were.
+            'consents': _registration_consents(),
         }
         user, error = AuthService.register_user(email, password, profile_data=user_profile)
         if error:

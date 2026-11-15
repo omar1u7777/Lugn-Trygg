@@ -59,7 +59,7 @@ except ImportError:
 @voice_bp.route('/transcribe', methods=['POST'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
-@consent_service.require_consent(['ai_processing'])
+@consent_service.require_consent(['ai_processing', 'voice_processing'])
 def transcribe_audio():
     """
     Transcribe audio to text using Google Cloud Speech-to-Text
@@ -164,7 +164,7 @@ def transcribe_audio():
 @voice_bp.route('/analyze-emotion', methods=['POST'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
-@consent_service.require_consent(['ai_processing'])
+@consent_service.require_consent(['ai_processing', 'voice_processing'])
 def analyze_voice_emotion():
     """
     Analyze emotion from voice recording using audio features
