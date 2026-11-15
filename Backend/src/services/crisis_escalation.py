@@ -3,6 +3,7 @@ Crisis Escalation Service - Real-time multi-channel notifications.
 Sends SMS, email, and push notifications for crisis situations.
 """
 
+import html
 import logging
 from dataclasses import dataclass
 from datetime import datetime
@@ -31,6 +32,7 @@ except ImportError:
 from src.firebase_config import db
 from src.middleware.error_handler import with_circuit_breaker
 from src.utils.log_ref import log_ref
+from src.utils.push_token import push_token_of
 
 logger = logging.getLogger(__name__)
 
@@ -347,7 +349,7 @@ class CrisisEscalationService:
                 'phone': phone,
                 'email': data.get('email'),
                 'emergency_contacts': data.get('emergency_contacts', []),
-                'fcm_token': data.get('fcm_token')  # For push notifications
+                'push_token': push_token_of(data)  # For push notifications
             }
 
         except Exception as e:
@@ -475,7 +477,13 @@ class CrisisEscalationService:
                                    alert: CrisisAlert, user_name: str):
         """Send detailed email to emergency contact."""
 
-        subject = f"VIKTIGT: {user_name} behöver stöd - Lugn & Trygg"
+        # The names and the indicators come from what a user typed. In the
+        # subject they lose their line breaks; in the HTML they are escaped,
+        # so neither can add a header or markup to what the contact receives.
+        subject = f"VIKTIGT: {' '.join(str(user_name).split())} behöver stöd - Lugn & Trygg"
+        to_name_html = html.escape(str(to_name))
+        user_name_html = html.escape(str(user_name))
+        indicators_html = ''.join(f'<li>{html.escape(str(ind))}</li>' for ind in alert.detected_indicators[:5])
 
         if alert.risk_level == 'critical':
             urgency_text = "KRITISKT LÄGE"
@@ -490,9 +498,9 @@ class CrisisEscalationService:
             <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
                 <h2 style="color: #d32f2f;">🚨 {urgency_text}</h2>
 
-                <p>Hej {to_name},</p>
+                <p>Hej {to_name_html},</p>
 
-                <p>{user_name} har visat tecken på <strong>{alert.risk_level}</strong>
+                <p>{user_name_html} har visat tecken på <strong>{html.escape(str(alert.risk_level))}</strong>
                 psykisk kris i Lugn & Trygg-appen för mental hälsa.</p>
 
                 <div style="background: #ffebee; padding: 15px; border-left: 4px solid #d32f2f;">
@@ -506,7 +514,7 @@ class CrisisEscalationService:
 
                 <h3>Upptäckta indikatorer:</h3>
                 <ul>
-                    {''.join([f'<li>{ind}</li>' for ind in alert.detected_indicators[:5]])}
+                    {indicators_html}
                 </ul>
 
                 <div style="background: #fff3cd; padding: 15px; border-left: 4px solid #ffc107; margin: 20px 0;">
@@ -612,7 +620,7 @@ class CrisisEscalationService:
             body = "Vi ser att du har det svårt. Öppna appen för hjälp."
 
         return await self.send_fcm(
-            user_data.get('fcm_token'),
+            user_data.get('push_token'),
             title,
             body,
             {

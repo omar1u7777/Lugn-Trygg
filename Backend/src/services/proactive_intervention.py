@@ -18,6 +18,8 @@ try:
 except ImportError:
     ML_AVAILABLE = False
 
+from src.utils.push_token import push_token_of
+
 logger = logging.getLogger(__name__)
 
 
@@ -502,7 +504,7 @@ class ProactiveInterventionService:
         try:
             user_doc = db.collection('users').document(user_id).get()
             if user_doc.exists:
-                return user_doc.to_dict().get('fcm_token')
+                return push_token_of(user_doc.to_dict())
             return None
         except Exception:
             return None

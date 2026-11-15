@@ -11,6 +11,7 @@ from threading import Thread
 
 from src.firebase_config import db
 from src.services.daily_insight_service_v2 import get_insight_generator
+from src.utils.push_token import push_token_of
 
 logger = logging.getLogger(__name__)
 
@@ -333,7 +334,7 @@ class InsightNotificationScheduler:
                 # The user is gone. No future window can deliver this.
                 return self.UNDELIVERABLE
 
-            fcm_token = user_doc.to_dict().get('fcm_token')
+            fcm_token = push_token_of(user_doc.to_dict())
             if not fcm_token:
                 logger.warning(f"No FCM token for {user_id}")
                 return self.UNDELIVERABLE

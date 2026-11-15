@@ -58,7 +58,7 @@ def wire(service, *, sms=False, email_delivered=0, sms_delivered=0, push=False,
     service._persist_alert = AsyncMock(return_value=alert_id)
     service._get_user_data = AsyncMock(return_value={
         'phone': '+46700000000',
-        'fcm_token': 'token',
+        'push_token': 'token',
         'emergency_contacts': contacts or [],
     })
     service._send_user_sms = AsyncMock(return_value=sms)
