@@ -730,3 +730,14 @@ def _no_background_mood_analysis(mocker):
     answered. No test should leave a thread running against another test's
     mocks; tests of the hand-over patch this name themselves."""
     mocker.patch('src.routes.mood_routes.schedule_sentiment_analysis', return_value=True)
+
+
+@pytest.fixture(autouse=True)
+def _no_account_stays_closed_between_tests():
+    """Closing an account is remembered in the worker's memory for as long as
+    an access token lives. Every test uses the same user id, so one test's
+    closed account must not be the next test's."""
+    from src.utils import account_status
+    account_status.reset()
+    yield
+    account_status.reset()

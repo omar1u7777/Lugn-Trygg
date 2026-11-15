@@ -45,6 +45,7 @@ except ImportError:
 
 from ..config import COOKIE_SAMESITE, COOKIE_SECURE, REFRESH_TOKEN_EXPIRES
 
+from src.utils.account_status import mark_account_closed
 logger = logging.getLogger(__name__)
 
 # Firebase user IDs: alphanumeric, 28 chars typical
@@ -84,6 +85,10 @@ def _clear_refresh_cookie(response: Response) -> None:
         samesite=COOKIE_SAMESITE,
         path=REFRESH_COOKIE_PATH,
     )
+
+
+def verify_current_password(email: str, password: str) -> bool:
+    return _verify_current_password(email, password)
 
 
 def _verify_current_password(email: str, password: str) -> bool:
@@ -1520,11 +1525,24 @@ def delete_account(user_id):
             except Exception as auth_err:
                 logger.error(f"Failed to disable Firebase Auth for {user_id[:8]}...: {auth_err}")
 
+            # End every session: other devices hold refresh tokens this
+            # browser's cookie has nothing to do with, and an access token
+            # already issued stays a valid signature until it expires.
+            mark_account_closed(user_id)
+            revoked, _ = AuthService.revoke_all_sessions(user_id, reason='account_closed')
+            if not revoked:
+                logger.error(f"Refresh sessions not revoked for closed account {user_id[:8]}...")
+
             # Cancel active subscriptions
             try:
                 user_doc = db.collection('users').document(user_id).get()
                 user_data = (user_doc.to_dict() or {}) if user_doc.exists else {}
-                stripe_customer_id = user_data.get('stripe_customer_id')
+                # The webhook stores the customer under `subscription`; the
+                # top-level field is where older documents have it.
+                stripe_customer_id = (
+                    (user_data.get('subscription') or {}).get('stripe_customer_id')
+                    or user_data.get('stripe_customer_id')
+                )
                 if stripe_customer_id:
                     import stripe
                     subscriptions = stripe.Subscription.list(customer=stripe_customer_id, status='active')

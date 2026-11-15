@@ -19,7 +19,14 @@ from src.firebase_config import auth, db
 from src.services.audit_service import audit_log
 from src.services.auth_service import AuthService
 from src.services.rate_limiting import rate_limit_by_endpoint
+from src.utils.account_status import mark_account_closed
 from src.utils.response_utils import APIResponse
+
+
+def verify_current_password(email: str, password: str) -> bool:
+    # Imported here: auth_routes imports this module's blueprint siblings.
+    from src.routes.auth_routes import verify_current_password as verify
+    return verify(email, password)
 
 firebase_storage = getattr(_firebase_config, 'firebase_storage', None)
 
@@ -345,8 +352,22 @@ def delete_user_data(user_id: str):
                 "CONFIRMATION_REQUIRED"
             )
 
+        # The same proof the account-closing route asks for. This route erases
+        # at once, with no grace period, so a signed-in token alone (a phone
+        # left unlocked, a stolen token) must not be enough.
+        password = ((request.get_json(silent=True) or {}).get('password') or '').strip()
+        if not password:
+            return APIResponse.bad_request("Password is required", "PASSWORD_REQUIRED")
+        user, identity_error = AuthService.verify_user_identity(user_id)
+        if identity_error or not user or not verify_current_password(user.email, password):
+            audit_log('data_deletion_failed', user_id, {'reason': 'invalid_password'})
+            return APIResponse.unauthorized('Current password is incorrect')
+
         if db is None:
             return APIResponse.error("Database connection missing", "DB_ERROR", 503)
+
+        mark_account_closed(user_id)
+        AuthService.revoke_all_sessions(user_id, reason='account_erased')
 
         deletion_summary = purge_user_data(user_id)
 

@@ -64,6 +64,7 @@ _db: "_FirestoreClient" = db  # type: ignore[assignment]
 _auth: "_firebase_auth_type" = firebase_auth  # type: ignore[assignment]
 
 
+from src.utils.account_status import is_account_closed
 logger = logging.getLogger(__name__)
 
 # Sign-in error codes from Firebase that login_user acts on. The reply belongs
@@ -515,6 +516,10 @@ class AuthService:
                 logger.warning("Failed to apply defensive revocation for user %s", user_id)
             return None, None, None, "Refresh token has been revoked"
 
+        # A closed account gets no new tokens, whatever sessions it still has.
+        if repo.get_user_profile(user_id).get("is_active") is False:
+            return None, None, None, "Account is closed"
+
         return user_id, jti, payload, None
 
     @staticmethod
@@ -629,6 +634,11 @@ class AuthService:
             if not isinstance(user_id, str) or len(user_id) < 10:
                 logger.warning(f"⚠️ Invalid user_id format: {user_id}")
                 return None, "Invalid user ID in token"
+
+            # A token issued before its account was closed is still a valid
+            # signature. No database read: see account_status.
+            if is_account_closed(user_id):
+                return None, "Account is closed"
 
             return user_id, None
 
