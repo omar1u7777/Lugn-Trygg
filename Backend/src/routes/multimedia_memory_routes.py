@@ -82,37 +82,13 @@ def allowed_image(filename: str) -> bool:
 
 
 def _get_storage_url(blob) -> str:
-    """
-    Get a publicly accessible URL for a Firebase Storage blob.
+    """A signed address for a memory file, valid for 24 hours.
 
-    Strategy:
-    1. Try generate_signed_url() — works when the service account has
-       roles/iam.serviceAccountTokenCreator.
-    2. Fall back to make_public() + blob.public_url — works when the Storage
-       bucket/object allows public access (e.g. allUsers has Storage Object Viewer).
-    3. Last resort: return the gs:// path so callers know where the file is.
+    Raises if the address cannot be signed. This used to fall back to making
+    the file public, so a signing misconfiguration turned people's private
+    photos and recordings into files anyone with the address could open.
     """
-    try:
-        return blob.generate_signed_url(expiration=timedelta(hours=24), method='GET')
-    except Exception as sign_err:
-        logger.warning(f"Signed URL failed ({sign_err}), trying make_public fallback")
-        try:
-            blob.make_public()
-            return blob.public_url
-        except Exception as pub_err:
-            if _IS_PRODUCTION:
-                logger.warning(
-                    f"[F2] Firebase Storage URL generation failed — neither signed URL "
-                    f"nor public URL could be created for {blob.name}. "
-                    f"The stored gs:// path is NOT usable by frontend clients. "
-                    f"Fix: grant the backend service account ONE of: "
-                    f"(a) roles/iam.serviceAccountTokenCreator for signed URLs, OR "
-                    f"(b) roles/storage.objectCreator + allUsers Storage Object Viewer "
-                    f"for public URLs. Signed URL error: {sign_err}. Public error: {pub_err}"
-                )
-            else:
-                logger.warning(f"make_public failed ({pub_err}), returning gs:// path")
-            return f"gs://{blob.bucket.name}/{blob.name}"
+    return blob.generate_signed_url(expiration=timedelta(hours=24), method='GET')
 
 
 @multimedia_memory_bp.route("/create", methods=["POST"])

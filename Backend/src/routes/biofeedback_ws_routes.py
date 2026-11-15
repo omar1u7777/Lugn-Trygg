@@ -47,8 +47,11 @@ def register_biofeedback_websocket_handlers(socketio):
                     from flask_socketio import join_room
                     join_room(user_id)
                     logger.info("%s joined biofeedback room", log_ref(user_id))
+                    return None
         except Exception as e:
             logger.warning(f"Auth failed for biofeedback connection: {e}")
+        # No valid token: refuse the connection.
+        return False
 
     @socketio.on('disconnect', namespace='/biofeedback')
     def handle_disconnect():
@@ -148,11 +151,13 @@ def register_biofeedback_websocket_handlers(socketio):
     def handle_join_room(data):
         """Join user-specific room for targeted updates."""
         try:
-            user_id = data.get('user_id')
-            if user_id:
-                from flask_socketio import join_room
-                join_room(user_id)
-                return {'status': 'joined', 'room': user_id}
+            # Only your own room: a room carries that user's private updates.
+            user_id = getattr(request, 'user_id', None)
+            if not user_id or (data or {}).get('user_id') not in (None, user_id):
+                return {'status': 'error', 'error': 'Not authorised for that room'}
+            from flask_socketio import join_room
+            join_room(user_id)
+            return {'status': 'joined', 'room': user_id}
         except Exception as e:
             logger.error(f"Failed to join room: {e}")
             return {'error': 'Join failed'}

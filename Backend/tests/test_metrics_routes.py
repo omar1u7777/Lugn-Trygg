@@ -3,9 +3,23 @@ Tests for metrics_routes.py
 Covers: health, ready, live, metrics, business metrics.
 """
 
+from unittest.mock import MagicMock, patch
+
 import pytest
 
 BASE = "/api/v1/metrics"
+
+
+@pytest.fixture
+def as_role():
+    """Run the request as a signed-in user with this role."""
+    def run(role):
+        db = MagicMock()
+        doc = db.collection.return_value.document.return_value.get.return_value
+        doc.exists = True
+        doc.to_dict.return_value = {"role": role}
+        return patch("src.routes.admin_routes._get_db", return_value=db)
+    return run
 
 
 class TestMetricsHealth:
@@ -43,12 +57,14 @@ class TestMetricsLive:
 class TestPrometheusMetrics:
     """Tests for GET /api/metrics/metrics"""
 
-    def test_metrics_no_auth(self, client):
-        resp = client.get(f"{BASE}/metrics")
-        assert resp.status_code in (200, 401, 403, 422)
+    def test_metrics_not_for_an_ordinary_user(self, client, auth_headers, as_role):
+        with as_role("user"):
+            resp = client.get(f"{BASE}/metrics", headers=auth_headers)
+        assert resp.status_code == 403
 
-    def test_metrics_with_auth(self, client, auth_headers, mock_db):
-        resp = client.get(f"{BASE}/metrics", headers=auth_headers)
+    def test_metrics_for_an_admin(self, client, auth_headers, mock_db, as_role):
+        with as_role("admin"):
+            resp = client.get(f"{BASE}/metrics", headers=auth_headers)
         # May return 200 or 501 (if prometheus_client not installed)
         assert resp.status_code in (200, 501)
 
@@ -56,12 +72,14 @@ class TestPrometheusMetrics:
 class TestBusinessMetrics:
     """Tests for GET /api/metrics/metrics/business"""
 
-    def test_business_metrics_no_auth(self, client):
-        resp = client.get(f"{BASE}/metrics/business")
-        assert resp.status_code in (200, 401, 403, 422)
+    def test_business_metrics_not_for_an_ordinary_user(self, client, auth_headers, as_role):
+        with as_role("user"):
+            resp = client.get(f"{BASE}/metrics/business", headers=auth_headers)
+        assert resp.status_code == 403
 
-    def test_business_metrics_with_auth(self, client, auth_headers, mock_db):
-        resp = client.get(f"{BASE}/metrics/business", headers=auth_headers)
+    def test_business_metrics_for_an_admin(self, client, auth_headers, mock_db, as_role):
+        with as_role("admin"):
+            resp = client.get(f"{BASE}/metrics/business", headers=auth_headers)
         assert resp.status_code in (200, 501)
 
 

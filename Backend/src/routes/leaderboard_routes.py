@@ -184,13 +184,14 @@ def get_mood_leaderboard():
             if mood_count <= 0:
                 continue
 
+            # How often someone logs is the ranking. How they feel is theirs:
+            # no average mood, and no user id to look anyone up by.
             leaderboard.append({
                 'rank': rank,
-                'userId': doc.id,
                 'displayName': public_alias(doc.id),
                 'moodCount': mood_count,
-                'averageMood': round(user_data.get('average_mood', 5), 1),
-                'avatar': user_data.get('avatar_emoji', '📊')
+                'avatar': user_data.get('avatar_emoji', '📊'),
+                'isCurrentUser': doc.id == g.get('user_id'),
             })
             rank += 1
 

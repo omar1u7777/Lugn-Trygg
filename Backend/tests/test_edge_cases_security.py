@@ -403,7 +403,7 @@ class TestFeedbackRoutesEdgeCases:
             response = client.post(
                 '/api/feedback/submit',
                 json={
-                    'user_id': 'test-user',
+                    'user_id': 'testuser1234567890ab',
                     'rating': rating,
                     'message': 'Test feedback',
                     'category': 'general'
@@ -418,7 +418,7 @@ class TestFeedbackRoutesEdgeCases:
             response = client.post(
                 '/api/feedback/submit',
                 json={
-                    'user_id': 'test-user',
+                    'user_id': 'testuser1234567890ab',
                     'rating': rating,
                     'message': 'Test',
                     'category': 'general'
@@ -432,7 +432,7 @@ class TestFeedbackRoutesEdgeCases:
         response = client.post(
             '/api/feedback/submit',
             json={
-                'user_id': 'test-user',
+                'user_id': 'testuser1234567890ab',
                 'rating': 5,
                 'message': '',
                 'category': 'general'
