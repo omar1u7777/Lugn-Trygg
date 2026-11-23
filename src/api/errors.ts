@@ -11,7 +11,7 @@ import { extractErrorMessage } from './errorMessage';
  */
 export type ApiErrorCode =
   | 'RATE_LIMITED'
-  | 'OFFLINE_QUEUED'
+  | 'OFFLINE'
   | 'CSRF_UNAVAILABLE'
   | 'NETWORK_ERROR'
   | 'TIMEOUT'

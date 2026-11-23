@@ -269,20 +269,30 @@ describe('response interceptor', () => {
       await expect(rejected(error)).rejects.toBeDefined();
     });
 
-    it('queues request and throws when offline', async () => {
+    // A write that failed offline was put in localStorage, body and all, and the
+    // person was told "Förfrågan sparad för senare synkronisering". Nothing
+    // ever sent the queue: what they wrote was neither saved nor going to be,
+    // and their note sat in the browser in clear text.
+    it('says a write was not saved when offline, and stores nothing', async () => {
       const origOnLine = navigator.onLine;
       Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+      const offlineStorage = await import('../../services/offlineStorage');
 
       const { rejected } = getResponseInterceptorHandlers();
       const error = {
-        config: { url: '/api/mood', method: 'post', data: {}, startTime: undefined },
+        config: { url: '/api/mood', method: 'post', data: { note: 'privat' }, startTime: undefined },
         request: {},
         response: undefined,
         message: 'Network Error',
         code: 'ERR_NETWORK',
         isAxiosError: true,
       };
-      await expect(rejected(error)).rejects.toThrow();
+      const failure = await rejected(error).catch((e: unknown) => e) as { code?: string; message: string };
+
+      expect(failure.code).toBe('OFFLINE');
+      expect(failure.message).toMatch(/inte sparats/);
+      expect(failure.message).not.toMatch(/sparad för senare/);
+      expect(offlineStorage.queueRequest).not.toHaveBeenCalled();
 
       Object.defineProperty(navigator, 'onLine', { value: origOnLine, configurable: true });
     });

@@ -34,31 +34,10 @@ export const OfflineIndicator: React.FC<OfflineIndicatorProps> = ({
   const syncOfflineData = useCallback(async () => {
     try {
       setIsSyncing(true);
-      const data = offlineStorage.getUnsyncedData();
-      
-      // Attempt to sync moods
-      if (data.moods && data.moods.length > 0) {
-        for (const mood of data.moods) {
-          try {
-            // Sync mood with API
-            offlineStorage.markMoodAsSynced(mood.id);
-          } catch (error) {
-            logger.error('Failed to sync mood:', error);
-          }
-        }
-      }
-
-      // Attempt to sync memories
-      if (data.memories && data.memories.length > 0) {
-        for (const memory of data.memories) {
-          try {
-            offlineStorage.markMemoryAsSynced(memory.id);
-          } catch (error) {
-            logger.error('Failed to sync memory:', error);
-          }
-        }
-      }
-
+      // Nothing is marked as synced here. This used to walk the stored moods
+      // and memories and mark each one synced without sending it anywhere.
+      // Nothing is sent from here either: only what is really uploaded may
+      // be counted as saved.
       updateUnsyncedCount();
     } catch (error) {
       logger.error('Sync failed:', error);

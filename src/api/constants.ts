@@ -541,7 +541,7 @@ export const HTTP_STATUS = {
 /** User-facing error messages in Swedish */
 export const ERROR_MESSAGES = {
   NETWORK_ERROR: 'Nätverksfel. Kontrollera din internetanslutning.',
-  OFFLINE_QUEUED: 'Nätverksfel. Förfrågan sparad för senare synkronisering.',
+  OFFLINE: 'Ingen internetanslutning. Det du försökte spara har inte sparats. Försök igen när du är online.',
   RATE_LIMIT_EXCEEDED: 'För många förfrågningar. Försök igen om',
   TIMEOUT: 'Förfrågan tog för lång tid. Kontrollera din internetanslutning.',
   UNAUTHORIZED: 'Du är inte inloggad. Logga in igen.',

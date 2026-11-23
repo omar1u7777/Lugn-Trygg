@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { isAvailableOffline } from "./utils/offlineRoutes";
 import { useEffect, useState, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import ProtectedRoute from "./components/Layout/ProtectedRoute";
@@ -61,6 +62,7 @@ const renderRouteElement = (route: RouteDefinition) => {
 
 function App() {
     const { t, i18n } = useTranslation();
+    const location = useLocation();
     // CRITICAL FIX: Use lazy initializer to prevent TDZ errors
     const [offlineMode, setOfflineMode] = useState<boolean>(() => {
         if (typeof navigator !== 'undefined') {
@@ -94,7 +96,7 @@ function App() {
         };
     }, []);
 
-    if (offlineMode) {
+    if (offlineMode && !isAvailableOffline(location.pathname)) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-800 px-4">
                 <div className="text-center max-w-md mx-auto">
