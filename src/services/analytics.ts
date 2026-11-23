@@ -93,14 +93,32 @@ const ENABLE_ANALYTICS = import.meta.env.PROD || import.meta.env.VITE_FORCE_ANAL
  * Sinks now: Vercel Web Analytics when present, plus a Sentry breadcrumb so
  * the events leading up to an error are attached to that error's report.
  */
+/**
+ * Properties that never leave the app in an event: how someone feels (the
+ * mood value, its label, the crisis indicators), what they wrote, and who or
+ * where they are. Counting that a feature was used needs none of it, and none
+ * of it is behind a consent choice.
+ */
+const WITHHELD_PROPERTIES = new Set([
+  'mood', 'mood_value', 'mood_text', 'mood_category', 'mood_label', 'score', 'valence', 'arousal',
+  'indicators', 'note', 'notes', 'text', 'message', 'content', 'transcript',
+  'userid', 'user_id', 'uid', 'email', 'roomid', 'room_id', 'roomname', 'room_name', 'messageid', 'message_id',
+]);
+
+export const withoutPersonalData = (properties: AnalyticsProperties): AnalyticsProperties =>
+  Object.fromEntries(
+    Object.entries(properties).filter(([key]) => !WITHHELD_PROPERTIES.has(key.toLowerCase())),
+  ) as AnalyticsProperties;
+
 const emit = (eventName: string, properties: AnalyticsProperties): void => {
-  appWindow?.va?.('event', { name: eventName, properties });
+  const safe = withoutPersonalData(properties);
+  appWindow?.va?.('event', { name: eventName, properties: safe });
 
   Sentry.addBreadcrumb({
     category: 'analytics',
     message: eventName,
     level: 'info',
-    data: properties,
+    data: safe,
   });
 };
 
@@ -152,11 +170,9 @@ export const analytics = {
       };
 
       // Sentry
-      Sentry.setUser({
-        id: userId,
-        email: properties.email || '',
-        username: properties.email?.split('@')[0] || '',
-      });
+      // The id is enough to group a person's errors; the e-mail address is
+      // not Sentry's to have.
+      Sentry.setUser({ id: userId });
 
       logger.debug('👤 User identified:', userData);
     } catch (error) {
@@ -344,7 +360,7 @@ export const analytics = {
     crisisDetected: (indicators: string[], context: AnalyticsProperties = {}) => {
       // High priority - ensure this gets tracked
       analytics.track('Crisis Indicators Detected', {
-        indicators,
+        indicator_count: indicators.length,
         severity: 'high',
         requires_attention: true,
         ...context,
@@ -354,7 +370,7 @@ export const analytics = {
       Sentry.captureMessage('Crisis indicators detected', {
         level: 'warning',
         tags: { type: 'crisis_detection' },
-        contexts: { crisis: { indicators, ...context } },
+        contexts: { crisis: { indicator_count: indicators.length, ...withoutPersonalData(context) } },
       });
     },
 
