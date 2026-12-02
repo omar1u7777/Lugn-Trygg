@@ -47,9 +47,9 @@ def _svc():
 
 def _assert_anchored(prompt):
     assert '2026-11-07T23:42' not in prompt
-    assert '2026-11-08 00:42: 7/10' in prompt
-    assert '2026-11-06 19:05: 4/10' in prompt
-    assert 'Nu är det 2026-11-08 00:48 svensk tid' in prompt
+    assert 'söndag 8 november 2026 kl. 00:42: 7 av 10' in prompt
+    assert 'fredag 6 november 2026 kl. 19:05: 4 av 10' in prompt
+    assert 'Nu är det söndag 8 november 2026 kl. 00:48 svensk tid' in prompt
     assert 'tidigare svar i samtalet citerar kan vara inaktuella' in prompt
 
 
@@ -148,5 +148,5 @@ def test_summer_time_and_stored_datetimes(moods, mocker):
 
     prompt = ConversationEngine(_svc()).build_enhanced_system_prompt('Hur mår jag?', 'uid')
 
-    assert '2026-07-02 00:30: 6/10' in prompt
-    assert 'Nu är det 2026-07-02 00:40 svensk tid' in prompt
+    assert 'torsdag 2 juli 2026 kl. 00:30: 6 av 10' in prompt
+    assert 'Nu är det torsdag 2 juli 2026 kl. 00:40 svensk tid' in prompt
