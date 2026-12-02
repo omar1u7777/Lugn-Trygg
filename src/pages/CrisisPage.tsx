@@ -141,7 +141,7 @@ const CrisisPage: React.FC = () => {
                       {resource.emoji} {t(`${base}.title`)}
                     </h3>
                     <p className={`text-sm ${style?.text ?? 'text-slate-600'} font-medium mb-1`}>
-                      {t(`${base}.subtitle`)}
+                      {t(`${base}.subtitle`, { number: resource.phone ?? '' })}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                       {t(`${base}.description`, { number: resource.phone ?? '' })}

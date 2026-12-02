@@ -140,3 +140,14 @@ describe('the page follows the chosen language', () => {
     expect(no).toEqual(sv);
   });
 });
+
+describe('CrisisPage numbers', () => {
+  it('fills in every number and makes each one callable', async () => {
+    const { container } = renderPage();
+
+    expect(container.textContent).not.toContain('{{');
+    expect(container.textContent).toMatch(/Ring 112 vid omedelbart livshotande situation/);
+    const targets = [...container.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href'));
+    for (const tel of ['tel:112', 'tel:90101', 'tel:1177']) expect(targets).toContain(tel);
+  });
+});
