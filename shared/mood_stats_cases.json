@@ -1,0 +1,235 @@
+{
+  "description": "One rule for mood statistics, checked against both src/features/mood/moodStats.ts and Backend/src/utils/mood_stats.py. Scores are on 1-10. Older entries stored the sentiment scale (-1..1) or 0 in `score`; those are converted the way the dashboard always did. Days are Europe/Stockholm days.",
+  "cases": [
+    {
+      "name": "no logs",
+      "today": "2026-12-02",
+      "logs": [],
+      "expected": {
+        "total": 0,
+        "scored": 0,
+        "average": null,
+        "positivePercentage": null,
+        "streak": 0
+      }
+    },
+    {
+      "name": "plain 1-10 scores",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 8,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 4,
+          "timestamp": "2026-12-01T08:00:00+00:00"
+        },
+        {
+          "score": 7,
+          "timestamp": "2026-11-30T08:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 3,
+        "scored": 3,
+        "average": 6.3,
+        "positivePercentage": 67,
+        "streak": 3
+      }
+    },
+    {
+      "name": "older entries on the sentiment scale are converted, not read as 0",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 0.6,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": -1,
+          "timestamp": "2026-12-02T09:00:00+00:00"
+        },
+        {
+          "score": 0,
+          "sentiment_score": 0.2,
+          "timestamp": "2026-12-02T10:00:00+00:00"
+        },
+        {
+          "score": 0,
+          "mood_text": "Ledsen",
+          "timestamp": "2026-12-02T11:00:00+00:00"
+        },
+        {
+          "sentiment_score": -0.6,
+          "timestamp": "2026-12-02T12:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 5,
+        "scored": 5,
+        "average": 4.3,
+        "positivePercentage": 20,
+        "streak": 1
+      }
+    },
+    {
+      "name": "an entry with nothing to score counts in total but not in the average",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 9,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "note": "ingen poäng",
+          "timestamp": "2026-12-02T09:00:00+00:00"
+        },
+        {
+          "score": "abc",
+          "timestamp": "2026-12-02T10:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 3,
+        "scored": 1,
+        "average": 9.0,
+        "positivePercentage": 100,
+        "streak": 1
+      }
+    },
+    {
+      "name": "a streak may end yesterday, and breaks on a missing day",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 5,
+          "timestamp": "2026-12-01T20:00:00+00:00"
+        },
+        {
+          "score": 5,
+          "timestamp": "2026-11-30T20:00:00+00:00"
+        },
+        {
+          "score": 5,
+          "timestamp": "2026-11-28T20:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 3,
+        "scored": 3,
+        "average": 5.0,
+        "positivePercentage": 0,
+        "streak": 2
+      }
+    },
+    {
+      "name": "a log just after midnight in Stockholm counts for that Swedish day",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 6,
+          "timestamp": "2026-12-01T23:30:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 1,
+        "scored": 1,
+        "average": 6.0,
+        "positivePercentage": 0,
+        "streak": 1
+      }
+    },
+    {
+      "name": "several logs on one day count once in the streak",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 7,
+          "timestamp": "2026-12-02T07:00:00+00:00"
+        },
+        {
+          "score": 7,
+          "timestamp": "2026-12-02T12:00:00+00:00"
+        },
+        {
+          "score": 7,
+          "timestamp": "2026-12-02T18:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 3,
+        "scored": 3,
+        "average": 7.0,
+        "positivePercentage": 100,
+        "streak": 1
+      }
+    },
+    {
+      "name": "halves round up on both sides (Python rounds them to even, JavaScript up)",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 8,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2.5,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 8,
+        "scored": 8,
+        "average": 2.8,
+        "positivePercentage": 13,
+        "streak": 1
+      }
+    },
+    {
+      "name": "an average ending in .x5 rounds up",
+      "today": "2026-12-02",
+      "logs": [
+        {
+          "score": 2,
+          "timestamp": "2026-12-02T08:00:00+00:00"
+        },
+        {
+          "score": 2.5,
+          "timestamp": "2026-12-02T09:00:00+00:00"
+        }
+      ],
+      "expected": {
+        "total": 2,
+        "scored": 2,
+        "average": 2.3,
+        "positivePercentage": 0,
+        "streak": 1
+      }
+    }
+  ]
+}

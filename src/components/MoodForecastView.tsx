@@ -218,13 +218,16 @@ export const MoodForecastView: React.FC = () => {
       {/* Summary Cards */}
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-white dark:bg-gray-800 rounded-lg p-4 shadow-xs">
-          <p className="text-xs text-gray-500 uppercase">Genomsnittligt humör</p>
+          {/* A forecast, on the 1-10 scale every other page uses. It was the
+              -1..1 value under "Genomsnittligt humör", beside pages showing
+              the logged average with the same name. */}
+          <p className="text-xs text-gray-500 uppercase">Förutspått snitt</p>
           <div className="flex items-center gap-2 mt-1">
             <span className="text-2xl">
               {avgValence > 0.3 ? '😊' : avgValence < -0.3 ? '😔' : '😐'}
             </span>
             <span className="text-lg font-semibold" style={{ color: getValenceColor(avgValence) }}>
-              {avgValence > 0 ? '+' : ''}{avgValence.toFixed(2)}
+              {`${(avgValence * 4.5 + 5.5).toFixed(1)}/10`}
             </span>
           </div>
         </div>

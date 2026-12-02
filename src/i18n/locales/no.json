@@ -852,7 +852,7 @@
     "moodLogFailed": "Kunne ikke logge humør. Prøv igjen.",
     "required": "Obligatorisk",
     "resetAdvanced": "Tilbakestill avansert",
-    "delete": "Slett",
+    "delete": "Fjern",
     "confirmDelete": "Slette dette humørinnlegget? Dette kan ikke angres.",
     "noRecentMoods": "Ingen humørlogger ennå. Logg ditt første humør ovenfor!",
     "moodDeleted": "Humørinnlegg slettet",

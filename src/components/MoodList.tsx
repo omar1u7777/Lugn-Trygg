@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { formatMoodTimestamp } from '../features/mood/moodStats';
 import { getAllMoods } from "../api/mood";
 import { useAuth } from "../contexts/AuthContext";
 import { useSubscription } from "../contexts/SubscriptionContext";
@@ -202,24 +203,8 @@ const MoodList: React.FC<{ onClose?: () => void; inline?: boolean }> = ({ onClos
     return true;
   });
 
-  // Format timestamp to readable format
-  const formatTimestamp = (timestamp: TimestampLike) => {
-    try {
-      const date = toDate(timestamp);
-      if (isNaN(date.getTime())) return 'Okänt datum';
-
-      // Format as "DD MMM YYYY, HH:MM"
-      return new Intl.DateTimeFormat('sv-SE', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      }).format(date);
-    } catch {
-      return 'Okänt datum';
-    }
-  };
+  // One format on every mood card, so two logs on one day are told apart.
+  const formatTimestamp = (timestamp: TimestampLike) => formatMoodTimestamp(toDate(timestamp));
 
   const handleDeleteMood = async (moodId: string) => {
     if (!user?.user_id || !moodId) return;
@@ -675,11 +660,11 @@ const MoodList: React.FC<{ onClose?: () => void; inline?: boolean }> = ({ onClos
                         </span>
                         <button
                           onClick={() => setShowDeleteConfirm(mood.id || index.toString())}
-                          className="w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center text-xs transition-colors"
-                          aria-label="Radera detta humör"
+                          className="min-h-[44px] px-3 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-300 dark:hover:bg-red-900/30 text-sm font-medium transition-colors"
+                          aria-label={`Ta bort humörloggen från ${formatTimestamp(mood.timestamp)}`}
                           disabled={deleting}
                         >
-                          🗑️
+                          Ta bort
                         </button>
                       </div>
                     </div>
@@ -743,10 +728,10 @@ const MoodList: React.FC<{ onClose?: () => void; inline?: boolean }> = ({ onClos
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
             <div className="bg-white dark:bg-slate-800 rounded-lg p-6 max-w-sm w-full mx-4">
               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">
-                🗑️ Radera humör?
+                Ta bort humörloggen?
               </h3>
               <p className="text-slate-600 dark:text-slate-400 mb-6">
-                Är du säker på att du vill radera detta humör? Detta kan inte ångras.
+                Loggen tas bort för gott, med en eventuell röstinspelning. Det går inte att ångra.
               </p>
               <div className="flex gap-3">
                 <button
@@ -757,10 +742,11 @@ const MoodList: React.FC<{ onClose?: () => void; inline?: boolean }> = ({ onClos
                 </button>
                 <button
                   onClick={() => handleDeleteMood(showDeleteConfirm)}
+                  aria-label="Ta bort humörloggen"
                   disabled={deleting}
                   className="flex-1 px-4 py-2 bg-red-500 hover:bg-red-600 disabled:bg-red-300 text-white rounded-lg font-medium transition-colors disabled:cursor-not-allowed"
                 >
-                  {deleting ? 'Raderar...' : 'Radera'}
+                  {deleting ? 'Tar bort…' : 'Ta bort'}
                 </button>
               </div>
             </div>

@@ -492,13 +492,13 @@ describe('SuperMoodLogger', () => {
     await waitFor(() => expect(screen.getByText('7/10')).toBeInTheDocument());
   });
 
-  it('falls back to sentiment_score when score is absent', async () => {
+  it('falls back to sentiment_score (the AI score, -1 to 1) when score is absent', async () => {
     getMoodsMock.mockResolvedValueOnce([{
-      id: 's1', sentiment_score: 9, mood_text: 'Super',
+      id: 's1', sentiment_score: 0.8, mood_text: 'Super',
       timestamp: new Date().toISOString(),
     }]);
     render(<SuperMoodLogger showRecentMoods />);
-    await waitFor(() => expect(screen.getByText('9/10')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('9.1/10')).toBeInTheDocument());
   });
 
   it('shows an empty-state message when there are no recent moods', async () => {
@@ -515,7 +515,7 @@ describe('SuperMoodLogger', () => {
       timestamp: new Date().toISOString(),
     }]);
     render(<SuperMoodLogger showRecentMoods />);
-    const deleteButton = await screen.findByRole('button', { name: /radera/i });
+    const deleteButton = await screen.findByRole('button', { name: /^ta bort/i });
     fireEvent.click(deleteButton);
     expect(confirmSpy).toHaveBeenCalled();
     await waitFor(() => expect(deleteMoodMock).toHaveBeenCalledWith('d1'));
@@ -529,7 +529,7 @@ describe('SuperMoodLogger', () => {
       timestamp: new Date().toISOString(),
     }]);
     render(<SuperMoodLogger showRecentMoods />);
-    const deleteButton = await screen.findByRole('button', { name: /radera/i });
+    const deleteButton = await screen.findByRole('button', { name: /^ta bort/i });
     fireEvent.click(deleteButton);
     expect(confirmSpy).toHaveBeenCalled();
     expect(deleteMoodMock).not.toHaveBeenCalled();

@@ -1198,6 +1198,18 @@ def get_mood_streaks() -> Response | tuple[Response, int]:
         return APIResponse.error('Failed to calculate streaks')
 
 
+def _count_moods(mood_ref) -> int | None:
+    """How many mood entries there are, by a count aggregation; None if unknown."""
+    try:
+        result = mood_ref.count().get()
+        try:
+            return int(result[0][0].value)
+        except (IndexError, TypeError, AttributeError):
+            return int(result[0].value)
+    except Exception:
+        return None
+
+
 @mood_bp.route('/weekly-analysis', methods=['GET'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
@@ -1240,11 +1252,20 @@ def get_weekly_analysis() -> Response | tuple[Response, int]:
                 mood_docs = []
 
         if not mood_docs:
+            # Said in Swedish, with how many logs there are in all: someone
+            # with 129 logs was told, in English, to start logging.
+            total_logged = _count_moods(mood_ref)
+            insights = 'Inga humörloggar de senaste 7 dagarna.'
+            if total_logged:
+                insights += f' Du har {total_logged} loggar totalt; logga idag för en ny veckoanalys.'
+            else:
+                insights += ' Logga ditt humör för att få en veckoanalys.'
             return APIResponse.success({
                 'totalMoods': 0,
+                'totalLogged': total_logged,
                 'averageSentiment': 0,
                 'trend': 'stable',
-                'insights': 'Start logging your mood to get personal insights!',
+                'insights': insights,
                 'recentMemories': [],
                 'fallback': True
             })
