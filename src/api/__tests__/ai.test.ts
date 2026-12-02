@@ -217,6 +217,6 @@ describe('deriveTitle', () => {
   });
 
   it('handles empty text', () => {
-    expect(deriveTitle('')).toBe('Untitled Story');
+    expect(deriveTitle('')).toBe('Berättelse utan titel');
   });
 });

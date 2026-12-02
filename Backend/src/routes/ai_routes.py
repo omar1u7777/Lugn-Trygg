@@ -164,6 +164,8 @@ def generate_therapeutic_story():
             return APIResponse.success({
                 "id": None,
                 "saved": False,
+                "title": story_result.get("title"),
+                "durationMinutes": story_result.get("duration_minutes"),
                 "story": story_result["story"],
                 "locale": locale,
                 "moodSummary": mood_summary,
@@ -186,6 +188,8 @@ def generate_therapeutic_story():
             # was reloaded -- and cut it mid-sentence, with nothing in the UI
             # indicating the text was incomplete.
             "story_content": story_result["story"],
+            "title": story_result.get("title"),
+            "duration_minutes": story_result.get("duration_minutes"),
             "locale": locale,
             "mood_data_points": len(mood_history),
             "ai_generated": story_result.get("ai_generated", False),
@@ -212,6 +216,8 @@ def generate_therapeutic_story():
             # later return, instead of inventing a throwaway one.
             "id": story_id,
             "saved": True,
+            "title": story_result.get("title"),
+            "durationMinutes": story_result.get("duration_minutes"),
             "story": story_result["story"],
             "locale": locale,
             "moodSummary": mood_summary,
@@ -400,6 +406,8 @@ def get_story_history():
                 continue
             stories.append({
                 "id": doc.id,
+                "title": story_data.get("title"),
+                "durationMinutes": story_data.get("duration_minutes"),
                 "dominantMood": story_data.get("dominant_mood", "neutral"),
                 "storyPreview": story_data.get("story_content", ""),
                 "locale": story_data.get("locale", "sv"),

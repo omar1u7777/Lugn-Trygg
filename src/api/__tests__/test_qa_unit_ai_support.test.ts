@@ -273,7 +273,7 @@ describe('generateStory', () => {
       data: { story: '', generatedAt: '2024-01-01' },
     });
     const result = await generateStory('sv');
-    expect(result.title).toBe('Untitled Story');
+    expect(result.title).toBe('Berättelse utan titel');
     expect(result.mood).toBe('neutral');
   });
 });

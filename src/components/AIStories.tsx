@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import useAuth from '../hooks/useAuth';
-import { AIStory, getStories, generateStory } from '../api/ai';
+import { AIStory, getStories, generateStory, storyExcerpt } from '../api/ai';
 import {
   BookOpenIcon,
   PlayIcon,
@@ -366,9 +366,7 @@ const AIStories: React.FC = () => {
                     </div>
 
                     <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-4">
-                      {story.content
-                        ? (story.content.length > 150 ? `${story.content.substring(0, 150)}...` : story.content)
-                        : t('ai.stories.noContent')}
+                      {story.content ? storyExcerpt(story.content, 150) : t('ai.stories.noContent')}
                     </p>
                   </div>
 

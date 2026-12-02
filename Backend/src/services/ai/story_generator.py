@@ -1,6 +1,8 @@
 """GPT-backed personalized therapeutic story generation (with fallbacks)."""
 
+import json
 import logging
+import re
 from collections import Counter
 from typing import Any
 
@@ -10,6 +12,83 @@ logger = logging.getLogger(__name__)
 
 # Story-card moods (AIStories.tsx colours by these) for a dominant sentiment.
 _SENTIMENT_TO_STORY_MOOD = {"POSITIVE": "happy", "NEGATIVE": "sad", "NEUTRAL": "neutral"}
+
+
+
+WORDS_PER_MINUTE = 130
+MAX_STORY_MINUTES = 30
+
+# Asked of the model after the story brief, in each language.
+JSON_INSTRUCTION = {
+    'sv': ('Svara ENDAST med JSON i formatet {"title": "en kort titel, högst sex ord", '
+           '"story": "berättelsen, utan rubrik och utan markdown", "durationMinutes": läsminuter som heltal}. '
+           'Titeln får inte vara berättelsens första mening.'),
+    'en': ('Reply ONLY with JSON in the form {"title": "a short title, at most six words", '
+           '"story": "the story, without a heading or markdown", "durationMinutes": reading minutes as an integer}. '
+           "The title must not be the story's first sentence."),
+    'no': ('Svar KUN med JSON i formatet {"title": "en kort tittel, høyst seks ord", '
+           '"story": "historien, uten overskrift og uten markdown", "durationMinutes": leseminutter som heltall}. '
+           'Tittelen skal ikke være historiens første setning.'),
+}
+
+SYSTEM_PROMPT = {
+    'sv': 'Du är en varsam berättare i en självhjälpsapp. Du är inte terapeut och ställer inga diagnoser.',
+    'en': 'You are a gentle storyteller in a self-help app. You are not a therapist and make no diagnoses.',
+    'no': 'Du er en varsom forteller i en selvhjelpsapp. Du er ikke terapeut og stiller ingen diagnoser.',
+}
+
+
+def _plain(text: str) -> str:
+    """Text without markdown marks; paragraphs kept, other whitespace collapsed."""
+    text = re.sub(r'^#{1,6}\s+', '', text, flags=re.MULTILINE)
+    text = re.sub(r'[*_`#]', '', text)
+    paragraphs = [' '.join(part.split()) for part in re.split(r'\n\s*\n', text)]
+    return '\n\n'.join(p for p in paragraphs if p)
+
+
+def _minutes(value: Any, story: str) -> int:
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and 1 <= value <= MAX_STORY_MINUTES:
+        return int(round(value))
+    return max(1, round(len(story.split()) / WORDS_PER_MINUTE))
+
+
+def parse_story_response(content: str) -> dict[str, Any]:
+    """Title, story and reading minutes from the model's reply.
+
+    The reply is asked to be JSON. One that is not is still used: a heading
+    line becomes the title and is taken out of the text, so a card does not
+    show its title twice.
+    """
+    text = (content or '').strip()
+    data: Any = None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        match = re.search(r'\{.*\}', text, flags=re.DOTALL)
+        if match:
+            try:
+                data = json.loads(match.group(0))
+            except ValueError:
+                data = None
+    if isinstance(data, dict) and isinstance(data.get('story'), str) and data['story'].strip():
+        story_raw = data['story'].strip()
+        title = _plain(str(data.get('title') or '')).replace('\n', ' ').strip()
+        lines = story_raw.split('\n', 1)
+        if re.match(r'^#{1,6}\s+', lines[0]):
+            title = title or _plain(lines[0])
+            story_raw = lines[1] if len(lines) > 1 else ''
+        story = _plain(story_raw)
+        return {'title': title or 'Berättelse', 'story': story, 'durationMinutes': _minutes(data.get('durationMinutes'), story)}
+
+    lines = text.split('\n', 1)
+    if re.match(r'^#{1,6}\s+', lines[0]):
+        title = _plain(lines[0])
+        story = _plain(lines[1] if len(lines) > 1 else '')
+    else:
+        story = _plain(text)
+        first = re.split(r'(?<=[.!?])\s+', story, maxsplit=1)[0]
+        title = ' '.join(first.split()[:6]).rstrip('.!?,') or 'Berättelse'
+    return {'title': title, 'story': story, 'durationMinutes': _minutes(None, story)}
 
 
 class StoryGenerator:
@@ -86,16 +165,17 @@ Brukerinformasjon:
 Historien skal være på norsk, empatisk og støttende."""
             }
 
-            prompt = prompts.get(locale, prompts['sv'])
+            prompt = prompts.get(locale, prompts['sv']) + "\n\n" + JSON_INSTRUCTION.get(locale, JSON_INSTRUCTION['sv'])
 
             # CRITICAL FIX: Use _get_model_name() for Azure/OpenAI compatibility
             response = svc.client.chat.completions.create(
                 model=svc._get_model_name(),
                 messages=[
-                    {"role": "system", "content": "Du är en erfaren terapeut som använder berättelser för läkande och personlig utveckling." if locale == 'sv' else "You are an experienced therapist who uses stories for healing and personal development." if locale == 'en' else "Du er en erfaren terapeut som bruker fortellinger for helbredelse og personlig utvikling."},
+                    {"role": "system", "content": SYSTEM_PROMPT.get(locale, SYSTEM_PROMPT['sv'])},
                     {"role": "user", "content": prompt}
                 ],
-                max_tokens=600,
+                max_tokens=800,
+                response_format={"type": "json_object"},
                 temperature=0.8,
                 presence_penalty=0.3,
                 timeout=30.0  # 30s timeout to prevent hanging
@@ -104,12 +184,15 @@ Historien skal være på norsk, empatisk og støttende."""
             content = response.choices[0].message.content
             if content is None:
                 return svc._fallback_therapeutic_story(user_mood_data, locale)
-            story = content.strip()
+            parsed = parse_story_response(content)
+            story = parsed['story']
 
             logger.info("✅ Personalized therapeutic story generated using %s", svc._get_model_name())
 
             return {
+                "title": parsed['title'],
                 "story": story,
+                "duration_minutes": parsed['durationMinutes'],
                 "ai_generated": True,
                 "model_used": svc._get_model_name(),
                 "locale": locale,
