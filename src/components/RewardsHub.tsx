@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { Card, Button } from './ui/tailwind';
 import { useTranslation } from 'react-i18next';
 import BadgeDisplay from './BadgeDisplay';
+import { unlockedCount, useBadges } from '../features/gamification/useBadges';
 import useAuth from '../hooks/useAuth';
 import {
   getMoods,
@@ -46,6 +47,9 @@ const TabPanel: React.FC<TabPanelProps> = ({ children, value, index }) => (
 );
 
 const RewardsHub: React.FC = () => {
+  // The same badge list the badge page shows, so the two counts agree.
+  const { badges: badgeList } = useBadges();
+  const unlocked = unlockedCount(badgeList);
   const { t } = useTranslation();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState(0);
@@ -286,7 +290,7 @@ const RewardsHub: React.FC = () => {
           <div className="p-4 sm:p-6">
             <TrophyIcon aria-hidden="true" className="w-8 h-8 sm:w-10 sm:h-10 text-secondary-600 mb-2 sm:mb-3" />
             <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-1">
-              {stats.badges}
+              {unlocked}
             </p>
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-2">
               Upplåsta märken
@@ -294,9 +298,9 @@ const RewardsHub: React.FC = () => {
             <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
               <div
                 className="bg-secondary-600 h-2 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min((stats.badges / 25) * 100, 100)}%` }}
+                style={{ width: `${Math.min((unlocked / Math.max(badgeList.length, 1)) * 100, 100)}%` }}
                 role="progressbar"
-                aria-valuenow={Math.min((stats.badges / 25) * 100, 100)}
+                aria-valuenow={Math.round(Math.min((unlocked / Math.max(badgeList.length, 1)) * 100, 100))}
                 aria-valuemin={0}
                 aria-valuemax={100}
               />
@@ -308,7 +312,7 @@ const RewardsHub: React.FC = () => {
           <div className="p-4 sm:p-6">
             <SparklesIcon aria-hidden="true" className="w-8 h-8 sm:w-10 sm:h-10 text-success-600 mb-2 sm:mb-3" />
             <p className="text-2xl sm:text-3xl font-bold text-gray-900 dark:text-white mb-1">
-              Level {Math.floor(Math.sqrt(stats.totalPoints / 100)) + 1}
+              Nivå {Math.floor(Math.sqrt(stats.totalPoints / 100)) + 1}
             </p>
             <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-2">
               Nuvarande nivå

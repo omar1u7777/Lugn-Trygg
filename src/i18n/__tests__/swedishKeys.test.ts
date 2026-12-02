@@ -60,7 +60,8 @@ describe('Swedish texts for /social, /badges, the leaderboard and the mood log',
   });
 
   it('shows achievements by their id, not by the server\'s English name', () => {
-    const source = readFileSync(join(process.cwd(), 'src/components/BadgeDisplay.tsx'), 'utf8');
+    // The badge list is built in useBadges, for the badge page and the header.
+    const source = readFileSync(join(process.cwd(), 'src/features/gamification/useBadges.ts'), 'utf8');
     expect(source).toMatch(/achievements\.\$\{achievement\.id\}\.title/);
   });
 });

@@ -573,11 +573,11 @@
       "desc": "Logget {count} humør"
     },
     "description": "Följ dina framsteg och lås upp prestationer när du använder appen!",
-    "summary": "Prestationssammanfattning",
-    "earned": "Intjänade",
-    "remaining": "Återstående",
-    "rare": "Sällsynta",
-    "epic": "Episka",
+    "summary": "Prestasjonsoversikt",
+    "earned": "Låst opp",
+    "remaining": "Gjenstår",
+    "rare": "Sjeldne",
+    "epic": "Episke",
     "progress": "Framsteg",
     "mindful": {
       "title": "Medveten observatör",
