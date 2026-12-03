@@ -224,6 +224,10 @@ class InsightNotificationScheduler:
                 user_id = user_doc.id
                 user_data = user_doc.to_dict()
 
+                # A closed account waits for erasure; its data is not analysed.
+                if user_data.get('is_active') is False:
+                    continue
+
                 # Check user preferences
                 if user_data.get('insights_enabled', True) is False:
                     continue
@@ -334,7 +338,12 @@ class InsightNotificationScheduler:
                 # The user is gone. No future window can deliver this.
                 return self.UNDELIVERABLE
 
-            fcm_token = push_token_of(user_doc.to_dict())
+            user_data = user_doc.to_dict() or {}
+            if user_data.get('is_active') is False:
+                # Closed account: nothing is sent to it, now or later.
+                return self.UNDELIVERABLE
+
+            fcm_token = push_token_of(user_data)
             if not fcm_token:
                 logger.warning(f"No FCM token for {user_id}")
                 return self.UNDELIVERABLE
