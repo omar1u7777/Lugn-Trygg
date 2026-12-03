@@ -315,6 +315,7 @@ export const API_ENDPOINTS = {
     MOOD_LEADERBOARD: '/api/v1/leaderboard/moods',
     USER_RANKING: '/api/v1/leaderboard/user',
     WEEKLY_WINNERS: '/api/v1/leaderboard/weekly-winners',
+    COMMUNITY_SIZE: '/api/v1/leaderboard/community-size',
   } as const,
 
   /** Voice processing endpoints */

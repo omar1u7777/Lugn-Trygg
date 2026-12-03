@@ -5,6 +5,7 @@ import SyncHistory from './SyncHistory';
 import { LazyHealthDataCharts as HealthDataCharts } from '../Charts/LazyChartWrapper';
 import { logger } from '../../utils/logger';
 import { analyzeHealthMoodPatterns, type HealthMoodAnalysisResult } from '../../api/integrations';
+import { buildDemoHealthData, isOAuthNotConfigured, summarizeDemo, type DemoHealthDay } from '../../features/integrations/demoHealthData';
 
 
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,9 @@ const OAuthHealthIntegrations: React.FC = () => {
     const { t, i18n } = useTranslation();
     const { user } = useAuth();
     const [providers] = useState<OAuthProvider[]>(oauthHealthService.getSupportedProviders());
+    const [demo, setDemo] = useState<{ provider: string; days: DemoHealthDay[] } | null>(null);
+    const [demoAnalysis, setDemoAnalysis] = useState<string | null>(null);
+    const providerName = (id: string) => providers.find((p) => p.id === id)?.name ?? id;
     const [statuses, setStatuses] = useState<Map<string, OAuthStatus>>(new Map());
     const [loading, setLoading] = useState<Map<string, boolean>>(new Map());
     const [syncing, setSyncing] = useState<Map<string, boolean>>(new Map());
@@ -47,8 +51,12 @@ const OAuthHealthIntegrations: React.FC = () => {
             await loadAllStatuses();
             setSuccess(t('healthIntegrations.connected', '✅ Ansluten till {{provider}}!', { provider: providerId }));
         } catch (err: unknown) {
-            const errorMessage = err instanceof Error ? err.message : `Kunde inte ansluta till ${providerId}`;
-            setError(errorMessage);
+            if (isOAuthNotConfigured(err)) {
+                // No credentials on this server: show what a sync looks like.
+                setDemo({ provider: providerName(providerId), days: buildDemoHealthData() });
+            } else {
+                setError(t('healthIntegrations.connectFailed', 'Kunde inte ansluta till {{provider}}. Försök igen senare.', { provider: providerName(providerId) }));
+            }
         } finally {
             setLoading(prev => new Map(prev).set(providerId, false));
         }
@@ -109,18 +117,28 @@ const OAuthHealthIntegrations: React.FC = () => {
         setSuccess(null);
         setAnalyzing(true);
 
+        if (demo) {
+            const { steps, sleep } = summarizeDemo(demo.days);
+            setDemoAnalysis(
+                `Demoanalys av exempeldata: i snitt ${steps.toLocaleString('sv-SE')} steg och ${sleep.toLocaleString('sv-SE')} timmars sömn per dag. ` +
+                'Med riktig data jämförs dessa med dina humörloggar.',
+            );
+            setAnalyzing(false);
+            return;
+        }
+
         try {
             const result = await analyzeHealthMoodPatterns();
             setAnalysisResult(result);
             
             if (result.status === 'insufficient_data') {
-                setError(`Not enough data for analysis: ${result.message}`);
+                // Our own words: the server's are English.
+                setError(t('healthIntegrations.notEnoughData', 'Det finns inte tillräckligt med hälsodata för en analys ännu. Anslut en tjänst och synka några dagar.'));
             } else if (result.status === 'success') {
                 setSuccess(t('healthIntegrations.analysisDone', '✅ Analys genomförd!'));
             }
-        } catch (err: unknown) {
-            const errorMessage = err instanceof Error ? err.message : t('healthIntegrations.analysisFailed', 'Kunde inte analysera hälsodata');
-            setError(errorMessage);
+        } catch {
+            setError(t('healthIntegrations.analysisFailed', 'Kunde inte analysera hälsodata just nu. Försök igen senare.'));
         } finally {
             setAnalyzing(false);
         }
@@ -306,6 +324,35 @@ const OAuthHealthIntegrations: React.FC = () => {
                 </div>
             </div>
 
+            {demo && (
+                <section aria-label="Simulerad demo-synk" className="mt-8 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 dark:bg-amber-900/20 p-6">
+                    <div className="flex flex-wrap items-center gap-3 mb-2">
+                        <span className="rounded-full bg-amber-500 px-3 py-1 text-xs font-bold text-white">Simulerad demo-synk</span>
+                        <h3 className="text-lg font-semibold text-amber-900 dark:text-amber-100">{demo.provider}</h3>
+                    </div>
+                    <p className="text-sm text-amber-900 dark:text-amber-100 mb-4">
+                        Den här servern har inga inloggningsuppgifter för {demo.provider}, så en riktig anslutning går inte.
+                        Här är exempeldata för sju dagar, så du ser hur en synk ser ut. Inget sparas.
+                    </p>
+                    <table className="w-full text-sm">
+                        <thead>
+                            <tr className="text-left text-amber-900 dark:text-amber-100">
+                                <th className="py-1">Datum</th><th className="py-1">Steg</th><th className="py-1">Sömn (timmar)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {demo.days.map((day) => (
+                                <tr key={day.date} className="border-t border-amber-200 dark:border-amber-800">
+                                    <td className="py-1">{day.date}</td>
+                                    <td className="py-1">{day.steps.toLocaleString('sv-SE')}</td>
+                                    <td className="py-1">{day.sleepHours.toLocaleString('sv-SE')}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+            )}
+
             {/* AI Analysis Section */}
             <div className="mt-8 bg-purple-50 dark:bg-purple-900/20 rounded-xl p-6">
                 <div className="flex items-center justify-between mb-4">
@@ -327,6 +374,10 @@ const OAuthHealthIntegrations: React.FC = () => {
                     </button>
                 </div>
 
+                {demoAnalysis && (
+                    <p className="mt-4 rounded-lg bg-white dark:bg-gray-800 p-4 text-sm text-purple-900 dark:text-purple-100">{demoAnalysis}</p>
+                )}
+
                 {/* Analysis Results */}
                 {analysisResult && (
                     <div className="mt-4 space-y-4">
@@ -334,7 +385,7 @@ const OAuthHealthIntegrations: React.FC = () => {
                         {analysisResult.status === 'insufficient_data' && (
                             <div className="bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-700 rounded-lg p-4">
                                 <p className="text-yellow-800 dark:text-yellow-200">
-                                    ℹ️ {analysisResult.message || t('healthIntegrations.needMoreData', 'Behöver mer data för att analysera')}
+                                    ℹ️ {t('healthIntegrations.needMoreData', 'Behöver mer data för att analysera')}
                                 </p>
                             </div>
                         )}

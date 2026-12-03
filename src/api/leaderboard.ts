@@ -118,6 +118,16 @@ export interface WeeklyWinnersResponse {
 // ============================================================================
 
 /**
+ * How many members the community has: every account that is not closed.
+ * Null when the server could not count them.
+ */
+export const getCommunitySize = async (): Promise<number | null> => {
+  const response = await api.get<{ data?: { members?: number | null } }>(API_ENDPOINTS.LEADERBOARD.COMMUNITY_SIZE);
+  const members = response.data?.data?.members;
+  return typeof members === 'number' ? members : null;
+};
+
+/**
  * Get XP leaderboard
  * @param limit - Maximum number of users to retrieve (default: 20, max: 100)
  * @param timeframe - Filter by timeframe: 'all', 'weekly', 'monthly'

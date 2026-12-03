@@ -86,8 +86,15 @@ class OAuthHealthService {
     async initiateOAuth(providerId: string): Promise<{ authorization_url: string; state: string }> {
         try {
             const response = await api.get(`/api/v1/integration/oauth/${providerId}/authorize`);
-            
-            if (response.data.authorization_url) {
+            // The server answers { success, data: { authorizationUrl, state } }.
+            // This read response.data.authorization_url, which is never there,
+            // so every connect failed with "No authorization URL received".
+            const body = (response.data?.data ?? response.data ?? {}) as {
+                authorizationUrl?: string; authorization_url?: string; state?: string;
+            };
+            const authorizationUrl = body.authorizationUrl ?? body.authorization_url;
+
+            if (authorizationUrl) {
                 // Open authorization URL in new window
                 const width = 600;
                 const height = 700;
@@ -95,12 +102,12 @@ class OAuthHealthService {
                 const top = (window.screen.height / 2) - (height / 2);
                 
                 window.open(
-                    response.data.authorization_url,
+                    authorizationUrl,
                     'oauth_window',
                     `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
                 );
                 
-                return response.data;
+                return { authorization_url: authorizationUrl, state: body.state ?? '' };
             } else {
                 throw new Error('No authorization URL received');
             }

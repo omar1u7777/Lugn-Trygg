@@ -5,7 +5,7 @@ import PeerSupportChat from './PeerSupportChat';
 import GroupChallenges from './GroupChallenges';
 import Leaderboard from './Leaderboard';
 import useAuth from '../hooks/useAuth';
-import { getXPLeaderboard, getReferralStats, getMoodTotal } from '../api/api';
+import { getXPLeaderboard, getReferralStats, getMoodTotal, getCommunitySize } from '../api/api';
 import {
   ChatBubbleLeftRightIcon,
   ShareIcon,
@@ -80,11 +80,14 @@ const SocialHub: React.FC = () => {
         // These were awaited one after another, so a leaderboard outage also
         // took away the user's own mood count — data that had nothing to do
         // with the failure. They are independent, so fetch them independently.
-        const [leaderboardResult, referralResult, moodsResult] = await Promise.allSettled([
+        const [leaderboardResult, referralResult, moodsResult, membersResult] = await Promise.allSettled([
           getXPLeaderboard(),
           getReferralStats(),
           // The server's count: getMoods().length was the first page, 50.
           getMoodTotal(),
+          // The number of accounts. This was the length of the XP top list,
+          // at most 20, so everyone saw 20 members.
+          getCommunitySize(),
         ]);
 
         const leaderboardData = leaderboardResult.status === 'fulfilled' ? leaderboardResult.value : null;
@@ -94,7 +97,7 @@ const SocialHub: React.FC = () => {
         );
 
         setSocialStats({
-          communityMembers: leaderboardData?.length ?? 0,
+          communityMembers: membersResult.status === 'fulfilled' ? (membersResult.value ?? 0) : 0,
           moodLogs: moodsResult.status === 'fulfilled' ? (moodsResult.value ?? 0) : 0,
           referrals: referralResult.status === 'fulfilled' ? (referralResult.value.successfulReferrals || 0) : 0,
           leaderboardRank: userRankEntry?.rank || 0,
@@ -106,7 +109,10 @@ const SocialHub: React.FC = () => {
         const failed = new Set<keyof SocialStats>();
         if (leaderboardResult.status === 'rejected') {
           logger.error('Failed to fetch leaderboard:', leaderboardResult.reason);
-          failed.add('communityMembers').add('leaderboardRank');
+          failed.add('leaderboardRank');
+        }
+        if (membersResult.status === 'rejected' || membersResult.value === null) {
+          failed.add('communityMembers');
         }
         if (referralResult.status === 'rejected') {
           logger.error('Failed to fetch referral stats:', referralResult.reason);
@@ -307,7 +313,7 @@ const SocialHub: React.FC = () => {
                         <span className="text-3xl">🎯</span>
                         <div>
                           <p className="font-semibold text-gray-900 dark:text-white">
-                            {socialStats.referrals} Referrals
+                            {socialStats.referrals} lyckade inbjudningar
                           </p>
                           <p className="text-sm text-gray-500">{t('social.helpedOthers')}</p>
                         </div>
