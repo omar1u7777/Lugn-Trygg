@@ -221,7 +221,7 @@ const StoryInsights = ({ userId }: StoryInsightsProps) => {
     // Handle different actions
     switch (insight.action) {
       case 'Se detaljer':
-        navigate('/insights');
+        navigate('/analys');
         break;
       case 'Dela prestation':
         // Use Web Share API if available

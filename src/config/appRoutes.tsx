@@ -3,7 +3,6 @@ import type { FeatureName } from '@/components/PremiumGate';
 import LoginForm from '@/components/Auth/LoginForm'; // Critical for LCP: load immediately
 import RegisterForm from '@/components/Auth/RegisterForm';
 import {
-  DailyInsightsWrapper,
   OnboardingFlowWrapper,
   WorldClassAIChatWrapper,
   // [D6] WorldClassMoodLoggerWrapper removed — identical to MoodLoggerBasicWrapper.
@@ -14,13 +13,11 @@ import {
   MoodListWrapper,
   CrisisPageWrapper,
 } from '@/components/RouteWrappers';
-import { SuperMoodLogger } from '@/components/SuperMoodLogger';
 
 // Lazy-loaded route components (all const declarations MUST be after all imports to avoid TDZ errors)
 const WorldClassDashboard = lazy(() => import('@/components/WorldClassDashboard'));
 const SubscriptionForm = lazy(() => import('@/components/SubscriptionForm'));
 const AIStories = lazy(() => import('@/components/AIStories'));
-const MoodAnalytics = lazy(() => import('@/components/MoodAnalytics'));
 const OAuthHealthIntegrations = lazy(() => import('@/components/Integrations/OAuthHealthIntegrations'));
 const ReferralProgram = lazy(() => import('@/components/Referral/ReferralProgram'));
 const FeedbackForm = lazy(() => import('@/components/Feedback/FeedbackForm'));
@@ -31,19 +28,16 @@ const PerformanceDashboard = lazy(() => import('@/components/PerformanceDashboar
 const MonitoringDashboard = lazy(() => import('@/components/MonitoringDashboard'));
 const BadgeDisplay = lazy(() => import('@/components/BadgeDisplay'));
 const AnalyticsDashboard = lazy(() => import('@/components/AnalyticsDashboard'));
-const WeeklyAnalysis = lazy(() => import('@/components/WeeklyAnalysis'));
 const Recommendations = lazy(() => import('@/components/Recommendations'));
 const RewardsHub = lazy(() => import('@/components/RewardsHub'));
 const SocialHub = lazy(() => import('@/components/SocialHub'));
 const JournalHub = lazy(() => import('@/components/JournalHub'));
-const InsightsHub = lazy(() => import('@/components/InsightsHub'));
 const WellnessHub = lazy(() => import('@/components/WellnessHub'));
 const UpgradePage = lazy(() => import('@/pages/UpgradePage'));
 const HealthMonitoring = lazy(() => import('@/components/HealthMonitoring'));
 const SecurityMonitor = lazy(() => import('@/components/Admin/SecurityMonitor'));
 // Advanced Mood Tracking Components (2026)
 const ClinicalAssessment = lazy(() => import('@/components/ClinicalAssessment'));
-const MoodForecastView = lazy(() => import('@/components/MoodForecastView'));
 // Advanced AI Chat Components (2026)
 const AIChatInsights = lazy(() => import('@/components/AIChatInsights'));
 
@@ -62,6 +56,8 @@ export interface RouteDefinition {
   heading?: string;
 }
 
+const AnalysisHub = lazy(() => import('@/components/AnalysisHub'));
+
 export const ROUTES: RouteDefinition[] = [
   { path: '/', component: LoginForm },
   { path: '/login', component: LoginForm },
@@ -70,7 +66,6 @@ export const ROUTES: RouteDefinition[] = [
   { path: '/dashboard', component: WorldClassDashboard, protected: true },
   { path: '/subscribe', component: SubscriptionForm, heading: 'Uppgradera till Premium', protected: true },
   { path: '/ai-stories', component: AIStories, protected: true, feature: 'aiStories', featureTitle: 'AI-berättelser är en Premium-funktion' },
-  { path: '/analytics', component: MoodAnalytics, protected: true, feature: 'analytics', featureTitle: 'Analyser är en Premium-funktion' },
   { path: '/health-monitoring', component: HealthMonitoring, protected: true, requireAdmin: true },
   { path: '/admin/analytics-dashboard', component: AnalyticsDashboard, protected: true, requireAdmin: true },
   { path: '/admin/security', component: SecurityMonitor, protected: true, requireAdmin: true },
@@ -81,7 +76,6 @@ export const ROUTES: RouteDefinition[] = [
   { path: '/sounds', component: RelaxingSoundsWrapper, heading: 'Avslappnande ljud', protected: true, feature: 'sounds', featureTitle: 'Lugnande ljud är en Premium-funktion' },
   { path: '/social', component: SocialHub, protected: true, feature: 'social', featureTitle: 'Sociala funktioner är Premium' },
   { path: '/journal', component: JournalHub, protected: true, feature: 'journal', featureTitle: 'Dagboken är en Premium-funktion' },
-  { path: '/insights', component: InsightsHub, protected: true, feature: 'insights', featureTitle: 'Insikter är en Premium-funktion' },
   { path: '/rewards', component: RewardsHub, protected: true, feature: 'gamification', featureTitle: 'Belöningar är en Premium-funktion' },
   { path: '/profile', component: ProfileHub, protected: true },
   { path: '/ai-chat', component: WorldClassAIChatWrapper, protected: true },
@@ -96,11 +90,10 @@ export const ROUTES: RouteDefinition[] = [
   { path: '/mood-basic', component: MoodLoggerBasicWrapper, heading: 'Logga humör', protected: true },
   { path: '/mood-list', component: MoodListWrapper, heading: 'Humörhistorik', protected: true },
   // Advanced Mood Tracking Routes (2026)
-  { path: '/mood/advanced', component: SuperMoodLogger, protected: true, feature: 'advancedMood', featureTitle: 'Avancerad humörloggning är en Premium-funktion' },
   { path: '/mood/assessment', component: ClinicalAssessment, heading: 'Klinisk bedömning', protected: true },
-  { path: '/mood/forecast', component: MoodForecastView, heading: 'AI-prognos', protected: true, feature: 'moodForecast', featureTitle: 'AI-prognoser är en Premium-funktion' },
-  { path: '/daily-insights', component: DailyInsightsWrapper, protected: true },
-  { path: '/weekly-analysis', component: WeeklyAnalysis, heading: 'Veckoanalys', protected: true },
+  // Daily insights, weekly analysis, mood analytics and the forecast, as tabs.
+  // The old addresses redirect to their tab (App.tsx).
+  { path: '/analys', component: AnalysisHub, protected: true },
   { path: '/recommendations', component: Recommendations, protected: true, feature: 'recommendations', featureTitle: 'Rekommendationer är en Premium-funktion' },
   { path: '/gamification', component: WorldClassGamificationWrapper, protected: true, feature: 'gamification', featureTitle: 'Gamification är en Premium-funktion' },
   { path: '/badges', component: BadgeDisplay, heading: 'Prestationer', protected: true, feature: 'gamification', featureTitle: 'Badges är en del av Gamification (Premium)' },

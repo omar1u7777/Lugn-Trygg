@@ -27,7 +27,6 @@ vi.mock('react-router-dom', async () => {
 vi.mock('../WorldClassAIChat', () => ({ default: () => <div data-testid="ai-chat">AIChat</div> }));
 vi.mock('../WorldClassGamification', () => ({ default: () => <div data-testid="gamification">Gamification</div> }));
 vi.mock('../WorldClassAnalytics', () => ({ default: () => <div data-testid="analytics">Analytics</div> }));
-vi.mock('../DailyInsights', () => ({ default: (p: { userId: string }) => <div data-testid="daily-insights">DailyInsights {p.userId}</div> }));
 vi.mock('../Leaderboard', () => ({ default: () => <div data-testid="leaderboard">Leaderboard</div> }));
 vi.mock('../GroupChallenges', () => ({ default: (p: { userId: string }) => <div data-testid="group-challenges">GroupChallenges {p.userId}</div> }));
 vi.mock('../MoodList', () => ({ default: () => <div data-testid="mood-list">MoodList</div> }));
@@ -67,7 +66,6 @@ import {
   WorldClassAIChatWrapper,
   WorldClassGamificationWrapper,
   WorldClassAnalyticsWrapper,
-  DailyInsightsWrapper,
   LeaderboardWrapper,
   AchievementSharingWrapper,
   GroupChallengesWrapper,
@@ -117,24 +115,6 @@ describe('RouteWrappers', () => {
     it('renders analytics component', async () => {
       renderInRouter(<WorldClassAnalyticsWrapper />);
       await waitFor(() => expect(screen.getByTestId('analytics')).toBeInTheDocument());
-    });
-  });
-
-  describe('DailyInsightsWrapper', () => {
-    it('renders with user data after loading', async () => {
-      renderInRouter(<DailyInsightsWrapper />);
-      await waitFor(() => expect(screen.getByTestId('daily-insights')).toBeInTheDocument(), { timeout: 10000 });
-    });
-
-    it('handles null user gracefully', async () => {
-      mockUseAuth.mockReturnValue({ user: null });
-      renderInRouter(<DailyInsightsWrapper />);
-      await waitFor(() => expect(screen.getByText('Logga in för att se dina insikter.')).toBeInTheDocument(), { timeout: 3000 });
-    });
-
-    it('passes userId to DailyInsights', async () => {
-      renderInRouter(<DailyInsightsWrapper />);
-      await waitFor(() => expect(screen.getByTestId('daily-insights')).toHaveTextContent('DailyInsights user-123'), { timeout: 10000 });
     });
   });
 

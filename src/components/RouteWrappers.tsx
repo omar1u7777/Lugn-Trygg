@@ -6,28 +6,12 @@ import React, { useState, lazy } from 'react';
 import useAuth from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { SuperMoodLogger } from './SuperMoodLogger';
-
-type AuthUserLike = {
-  user_id?: string;
-  uid?: string;
-  id?: string;
-};
-
-// Helper function to get user ID from auth context
-const getUserId = (user: unknown): string => {
-  if (!user || typeof user !== 'object') {
-    return '';
-  }
-
-  const authUser = user as AuthUserLike;
-  return authUser.user_id || authUser.uid || authUser.id || '';
-};
+import { getUserId } from '../utils/authUserId';
 
 // Lazy-load feature surfaces so browsers only download them on demand
 const WorldClassAIChat = lazy(() => import('./WorldClassAIChat'));
 const WorldClassGamification = lazy(() => import('./WorldClassGamification'));
 const WorldClassAnalytics = lazy(() => import('./WorldClassAnalytics'));
-const DailyInsights = lazy(() => import('./DailyInsights'));
 const Leaderboard = lazy(() => import('./Leaderboard'));
 const GroupChallenges = lazy(() => import('./GroupChallenges'));
 const MoodList = lazy(() => import('./MoodList'));
@@ -57,24 +41,6 @@ export const WorldClassGamificationWrapper: React.FC = () => {
 export const WorldClassAnalyticsWrapper: React.FC = () => {
   const navigate = useNavigate();
   return <WorldClassAnalytics onClose={() => navigate(-1)} />;
-};
-
-// DailyInsights Wrapper - DailyInsights handles its own data fetching,
-// loading and error states via the v2 insights API. The wrapper only
-// supplies the authenticated user id.
-export const DailyInsightsWrapper: React.FC = () => {
-  const { user } = useAuth();
-  const userId = getUserId(user);
-
-  if (!userId) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <p className="text-slate-600 dark:text-slate-400">Logga in för att se dina insikter.</p>
-      </div>
-    );
-  }
-
-  return <DailyInsights userId={userId} />;
 };
 
 // Leaderboard Wrapper - Uses real Leaderboard component
