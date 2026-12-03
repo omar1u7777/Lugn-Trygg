@@ -8,6 +8,22 @@ from src.utils.telemetry import telemetry
 logger = logging.getLogger(__name__)
 
 
+# The model supports; it is not a psychologist or therapist and must not
+# present itself as one.
+SUPPORT_ROLE_SV = (
+    "Du är en stödjande assistent i en svensk app för psykiskt välmående. Du är inte "
+    "psykolog eller terapeut och ställer inga diagnoser. Ge empatiska, praktiska råd på svenska."
+)
+WEEKLY_ROLE = {
+    'sv': ("Du är en stödjande assistent som sammanfattar en veckas humörloggar empatiskt. "
+           "Du är inte psykolog eller terapeut och ställer inga diagnoser."),
+    'en': ("You are a supportive assistant that summarises a week of mood logs with empathy. "
+           "You are not a psychologist or therapist and you do not diagnose."),
+    'no': ("Du er en støttende assistent som oppsummerer en ukes humørlogger med empati. "
+           "Du er ikke psykolog eller terapeut og stiller ingen diagnoser."),
+}
+
+
 class InsightGenerator:
     """Single responsibility: generate recommendations and weekly insight texts."""
 
@@ -53,7 +69,7 @@ class InsightGenerator:
             response = svc.client.chat.completions.create(
                 model=svc._get_model_name(),
                 messages=[
-                    {"role": "system", "content": "Du är en erfaren psykolog som ger empatiska råd på svenska för mental hälsa."},
+                    {"role": "system", "content": SUPPORT_ROLE_SV},
                     {"role": "user", "content": prompt}
                 ],
                 max_tokens=500,
@@ -71,7 +87,6 @@ class InsightGenerator:
             return {
                 "ai_generated": True,
                 "recommendations": recommendations,
-                "confidence": 0.85,
                 "personalized": True,
                 "model_used": svc._get_model_name()
             }
@@ -215,7 +230,7 @@ Långsiktiga välbefinnande-strategier:
             response = svc.client.chat.completions.create(
                 model=svc._get_model_name(),
                 messages=[
-                    {"role": "system", "content": "Du är en erfaren psykolog som analyserar mental hälsa-data empatiskt och ger stödjande insikter." if locale == 'sv' else "You are an experienced psychologist who analyzes mental health data empathetically and provides supportive insights." if locale == 'en' else "Du er en erfaren psykolog som analyserer mentalhelsedata empatisk og gir støttende innsikter."},
+                    {"role": "system", "content": WEEKLY_ROLE.get(locale, WEEKLY_ROLE['sv'])},
                     {"role": "user", "content": prompt}
                 ],
                 max_tokens=400,
@@ -233,7 +248,6 @@ Långsiktiga välbefinnande-strategier:
             return {
                 "ai_generated": True,
                 "insights": insights,
-                "confidence": 0.8,
                 "comprehensive": True,
                 "model_used": svc._get_model_name()
             }

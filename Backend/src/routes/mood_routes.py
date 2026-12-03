@@ -1346,7 +1346,6 @@ def get_weekly_analysis() -> Response | tuple[Response, int]:
             'negativePercentage': round((negative_count / total_moods * 100) if total_moods > 0 else 0, 1),
             'neutralPercentage': round((neutral_count / total_moods * 100) if total_moods > 0 else 0, 1),
             'fallback': False,
-            'confidence': 0.85
         })
 
     except Exception as e:
@@ -1469,41 +1468,43 @@ def _generate_weekly_insights(total_moods: int, average_sentiment: float, trend:
     """
 
     if total_moods == 0:
-        return "Start logging your mood daily to get personal insights about your patterns and wellbeing."
+        return "Logga ditt humör varje dag för att få personliga insikter om dina mönster."
 
     insights = []
+    average = round(average_sentiment, 1)
 
     # Overall mood assessment — scores are on a 1-10 scale
     if average_sentiment >= 7.5:
-        insights.append(f"Fantastic! Your average mood this week has been very positive ({round(average_sentiment, 1)}/10).")
+        insights.append(f"Fantastiskt! Ditt snitt den här veckan har varit mycket positivt ({average}/10).")
     elif average_sentiment >= 5.5:
-        insights.append(f"Your average mood has been good ({round(average_sentiment, 1)}/10).")
+        insights.append(f"Ditt snitt den här veckan har varit bra ({average}/10).")
     elif average_sentiment >= 4.0:
-        insights.append(f"Your mood has been relatively neutral this week ({round(average_sentiment, 1)}/10).")
+        insights.append(f"Ditt humör har varit ganska neutralt den här veckan ({average}/10).")
     else:
-        insights.append(f"Your week seems to have been challenging ({round(average_sentiment, 1)}/10). Remember that it's okay to ask for support.")
+        insights.append(f"Veckan verkar ha varit tung ({average}/10). Det är okej att be om stöd.")
 
     # Trend insights
     if trend == 'improving':
-        insights.append("📈 Great job! Your mood is showing a positive trend.")
+        insights.append("📈 Bra jobbat! Ditt humör går uppåt.")
     elif trend == 'declining':
-        insights.append("📉 Your mood has dipped a bit. Take a moment for self-care today.")
+        insights.append("📉 Ditt humör har gått ner lite. Ta en stund för dig själv i dag.")
     else:
-        insights.append("📊 Your mood has been stable.")
+        insights.append("📊 Ditt humör har varit stabilt.")
 
     # Activity insights
     if total_moods >= 7:
-        insights.append(f"🌟 Excellent habit! You've logged {total_moods} times this week.")
+        insights.append(f"🌟 Bra vana! Du har loggat {total_moods} gånger den här veckan.")
     elif total_moods >= 3:
-        insights.append(f"👍 Great start! {total_moods} logs this week. Try logging daily for better insights.")
+        insights.append(f"👍 Bra start! {total_moods} loggar den här veckan. Logga varje dag för tydligare insikter.")
     else:
-        insights.append(f"💡 You've logged {total_moods} time(s). Regular logging helps you understand your patterns.")
+        times = 'gång' if total_moods == 1 else 'gånger'
+        insights.append(f"💡 Du har loggat {total_moods} {times}. Att logga regelbundet hjälper dig att se dina mönster.")
 
     # Positive ratio — total_moods is always > 0 here (early return handles 0)
     positive_ratio = positive_count / total_moods
     if positive_ratio > 0.6:
-        insights.append("😊 The majority of your entries have been positive!")
+        insights.append("😊 De flesta av dina loggar har varit positiva!")
     elif negative_count > positive_count:
-        insights.append("💙 You've had more challenging days. Breathing and meditation can help.")
+        insights.append("💙 Du har haft fler tunga dagar. Andning och meditation kan hjälpa.")
 
     return " ".join(insights)
