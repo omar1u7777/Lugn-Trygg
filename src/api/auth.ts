@@ -157,6 +157,22 @@ const INITIAL_RETRY_DELAY_MS = 1000;
  * @returns Promise resolving to user data including tokens
  * @throws AuthError if login fails after all retries
  */
+/**
+ * Sign in to the shared, read-only demo account. The server holds its
+ * credentials; the browser only gets the session.
+ */
+export const loginDemo = async (): Promise<LoginResponse> => {
+  const response = await api.post(API_ENDPOINTS.AUTH.DEMO_LOGIN);
+  const data = validateLoginResponse(response.data?.data || response.data);
+  await tokenStorage.setAccessToken(data.accessToken);
+  try {
+    await csrfManager.getToken();
+  } catch (csrfError) {
+    logger.warn("Failed to fetch CSRF token after demo login", { csrfError });
+  }
+  return data;
+};
+
 export const loginUser = async (email: string, password: string): Promise<LoginResult> => {
   let lastError: unknown;
 

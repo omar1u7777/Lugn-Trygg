@@ -677,6 +677,15 @@ class AuthService:
             # Set user_id in Flask g context
             g.user_id = user_id
 
+            # The shared demo account is read-only (utils/demo_account.py).
+            from ..utils.demo_account import blocks_write
+            if blocks_write(user_id, request.method, request.path):
+                return jsonify({
+                    "success": False,
+                    "error": "DEMO_READ_ONLY",
+                    "message": "The demo account is read-only",
+                }), 403
+
             return f(*args, **kwargs)
         return decorated_function
 

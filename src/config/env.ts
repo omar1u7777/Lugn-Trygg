@@ -13,7 +13,8 @@ type SupportedEnvKeys =
   | 'VITE_WELLNESS_HERO_PUBLIC_ID'
   | 'VITE_JOURNAL_HERO_PUBLIC_ID'
   | 'VITE_ONBOARDING_HERO_PUBLIC_ID'
-  | 'VITE_STRIPE_PUBLISHABLE_KEY';
+  | 'VITE_STRIPE_PUBLISHABLE_KEY'
+  | 'VITE_DEMO_LOGIN_ENABLED';
 
 // ⚠️ SECURITY: NO DEFAULT VALUES FOR SENSITIVE KEYS!
 // All sensitive configuration MUST be set via environment variables.
@@ -38,6 +39,7 @@ const DEFAULTS: Record<SupportedEnvKeys, string | undefined> = {
   VITE_JOURNAL_HERO_PUBLIC_ID: undefined,  // Optional Cloudinary public ID for journal hero artwork
   VITE_ONBOARDING_HERO_PUBLIC_ID: undefined,  // Optional Cloudinary public ID for onboarding hero artwork
   VITE_STRIPE_PUBLISHABLE_KEY: undefined,  // Optional: Stripe publishable key (pk_live_... or pk_test_...) for Stripe Elements
+  VITE_DEMO_LOGIN_ENABLED: undefined,  // Optional: 'true' shows "Testa demo" on the login page (needs DEMO_* on the backend)
 };
 
 declare global {
@@ -74,6 +76,7 @@ const readViteKey = (key: SupportedEnvKeys): string | undefined => {
       case 'VITE_JOURNAL_HERO_PUBLIC_ID':        return import.meta.env.VITE_JOURNAL_HERO_PUBLIC_ID;
       case 'VITE_ONBOARDING_HERO_PUBLIC_ID':     return import.meta.env.VITE_ONBOARDING_HERO_PUBLIC_ID;
       case 'VITE_STRIPE_PUBLISHABLE_KEY':         return import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+      case 'VITE_DEMO_LOGIN_ENABLED':             return import.meta.env.VITE_DEMO_LOGIN_ENABLED;
       default:                                   return undefined;
     }
   } catch {
@@ -181,6 +184,9 @@ export const getFirebaseVapidKey = (): string | undefined => getEnvValue('VITE_F
  * Not strictly required for the Stripe Checkout (redirect) flow — only needed for Elements.
  */
 export const getStripePublishableKey = (): string | undefined => getEnvValue('VITE_STRIPE_PUBLISHABLE_KEY');
+
+/** Whether the login page offers "Testa demo" (the backend must have DEMO_* set too). */
+export const isDemoLoginEnabled = (): boolean => getEnvValue('VITE_DEMO_LOGIN_ENABLED') === 'true';
 
 // Lazily-generated fallback so the app can boot even
 // when VITE_ENCRYPTION_KEY is missing from the environment.

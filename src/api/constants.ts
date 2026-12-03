@@ -12,6 +12,7 @@ export const API_ENDPOINTS = {
     LOGOUT: '/api/v1/auth/logout',
     REFRESH_TOKEN: '/api/v1/auth/refresh',
     GOOGLE_LOGIN: '/api/v1/auth/google-login',
+    DEMO_LOGIN: '/api/v1/auth/demo-login',
     RESET_PASSWORD: '/api/v1/auth/reset-password',
     CONFIRM_PASSWORD_RESET: '/api/v1/auth/confirm-password-reset',
     CHANGE_EMAIL: '/api/v1/auth/change-email',

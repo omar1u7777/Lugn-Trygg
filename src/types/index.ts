@@ -16,6 +16,7 @@ export type User = {
   avatarUrl?: string;         // 🔹 (Valfritt) Profilbilds-URL
   isActive?: boolean;         // 🔹 Aktivt konto (default: true)
   twoFactorEnabled?: boolean; // 🔹 Tvåfaktorsautentisering aktiverad
+  demo?: boolean;             // 🔹 Det delade, skrivskyddade demokontot
   lastLogin?: Date | string | undefined;  // 🔹 Senaste inloggning - kan vara undefined
   streak?: number;            // 🔹 (Valfritt) Antal dagar i följd
   goals?: string[];           // 🔹 (Valfritt) Användarens mål
