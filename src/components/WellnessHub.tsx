@@ -30,6 +30,7 @@ import OptimizedImage from './ui/OptimizedImage';
 import { getWellnessHeroImageId } from '../config/env';
 import { logger } from '../utils/logger';
 import { resolveAudioUrl } from '../utils/audioSource';
+import { BREATHING_478_MINUTES } from '../constants/recommendations';
 const BreathingExercise = lazy(() => import('./recommendations/BreathingExercise').then(m => ({ default: m.BreathingExercise })));
 
 
@@ -651,7 +652,7 @@ const WellnessHub: React.FC = () => {
   ];
 
   const breathingExercises: MeditationOption[] = [
-    { id: 'b1', title: wdBr[0]?.title || '4-7-8 Andning', duration: 1, type: 'breathing_exercise', description: wdBr[0]?.description || 'För ångestdämpning', icon: <CloudIcon />, technique: '4-7-8' },
+    { id: 'b1', title: wdBr[0]?.title || '4-7-8 Andning', duration: BREATHING_478_MINUTES, type: 'breathing_exercise', description: wdBr[0]?.description || 'För ångestdämpning', icon: <CloudIcon />, technique: '4-7-8' },
     { id: 'b2', title: wdBr[1]?.title || 'Fyrkantsandning', duration: 1, type: 'breathing_exercise', description: wdBr[1]?.description || 'För balans och lugn', icon: <StopIcon />, technique: 'box' },
   ];
 

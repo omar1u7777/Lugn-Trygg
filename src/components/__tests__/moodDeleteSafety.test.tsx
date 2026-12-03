@@ -82,7 +82,7 @@ afterEach(() => {
 
 const renderAndFindDelete = async () => {
   render(<SuperMoodLogger showRecentMoods />);
-  return waitFor(() => screen.getByRole('button', { name: 'Radera' }));
+  return waitFor(() => screen.getByRole('button', { name: /^Ta bort / }));
 };
 
 describe('deleting a mood entry asks first', () => {

@@ -1113,7 +1113,7 @@
     "wellnessGoalsLabel": "Wellnessmål",
     "howAreYou": "Hur mår du idag?",
     "takeAMoment": "Ta en stund att checka in med dig själv",
-    "wellnessGoals": "Dina Wellness-Mål",
+    "wellnessGoals": "Dine velværemål",
     "goals": {
       "stress": "Hantera stress",
       "sleep": "Bättre sömn",
@@ -1169,7 +1169,7 @@
     "streakActive": "Aktiv",
     "progressOngoing": "Pågår",
     "allUnlocked": "Alle opplåst!",
-    "nextMilestone": "Neste milestone:",
+    "nextMilestone": "Neste milepæl:",
     "almostThere": "🎉 Nesten der! En aktivitet igjen!",
     "activitiesToNext": "🎯 {{count}} aktiviteter til neste nivå",
     "startJourney": "🌟 Begynn din reise! Logg ditt første humør for å låse opp din første prestasjon.",

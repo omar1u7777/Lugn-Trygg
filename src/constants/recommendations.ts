@@ -3,6 +3,9 @@ import type { TFunction } from 'i18next';
 
 export const KBT_PHASES: KBTPhaseName[] = ['identify', 'challenge', 'replace', 'practice', 'complete'];
 
+/** How long the 4-7-8 breathing exercise takes, in minutes, in every view. */
+export const BREATHING_478_MINUTES = 4;
+
 export const BREATHING_PHASES: BreathingPhaseConfig[] = [
     { name: 'exhale', duration: 2, instruction: 'Andas ut helt genom munnen...' },
     { name: 'inhale', duration: 4, instruction: 'Andas in genom näsan...' },

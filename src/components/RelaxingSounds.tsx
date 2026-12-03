@@ -1,3 +1,4 @@
+import { isSwedishLanguage } from '../i18n/language';
 import React, { useRef, useState, useEffect, useCallback, useMemo, lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -196,7 +197,7 @@ const RelaxingSounds: React.FC<RelaxingSoundsProps> = ({ onClose, embedded = fal
 
   // Get localized text based on current language
   const getLocalizedText = (item: { title?: string; titleEn?: string; name?: string; nameEn?: string }) => {
-    const isSwedish = i18n.language === 'sv';
+    const isSwedish = isSwedishLanguage(i18n.language);
     const svText = item.title || item.name || '';
     const enText = item.titleEn || item.nameEn || svText;
     return isSwedish ? svText : enText;
