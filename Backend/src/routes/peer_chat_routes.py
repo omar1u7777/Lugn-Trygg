@@ -22,6 +22,11 @@ from src.utils.input_sanitization import sanitize_text
 from src.utils.response_utils import APIResponse
 
 peer_chat_bp = Blueprint("peer_chat", __name__, url_prefix="/api/v1/peer-chat")
+
+# The collection chat messages live in, as the admin moderation queue names it.
+PEER_CHAT_MESSAGES = 'peer_chat_messages'
+# Fields on a message document the room must not see.
+PRIVATE_MESSAGE_FIELDS = ('user_id', 'reported_by', 'report_reason')
 logger = logging.getLogger(__name__)
 
 
@@ -366,6 +371,14 @@ def get_messages(room_id: str):
                 if last_message_id and msg_data['id'] == last_message_id:
                     break
 
+                # Removed by a moderator.
+                if msg_data.get('status') == 'removed':
+                    continue
+
+                # The room is anonymous: never who wrote or reported a message.
+                for private_field in PRIVATE_MESSAGE_FIELDS:
+                    msg_data.pop(private_field, None)
+
                 messages.append(msg_data)
 
             messages.reverse()
@@ -427,7 +440,9 @@ def send_message(room_id: str):
             'timestamp': datetime.now(UTC).isoformat(),
             'likes': 0,
             'liked_by': [],
-            'reported': False
+            'reported': False,
+            # For moderation (banning the author); never sent to the room.
+            'user_id': g.get('user_id'),
         }
 
         db.collection('peer_chat_messages').document(message_id).set(message_data)
@@ -528,20 +543,20 @@ def report_message(message_id: str):
         if not msg_doc.exists:
             return APIResponse.not_found("Message not found")
 
-        # Mark as reported
+        # Mark as reported. Who reported it stays off the message: the whole
+        # room reads message documents.
         msg_ref.update({
             'reported': True,
-            'report_reason': reason,
-            'reported_by': session_id,
             'reported_at': datetime.now(UTC).isoformat()
         })
 
-        # Create moderation log
-        db.collection('peer_chat_reports').add({
-            'message_id': message_id,
-            'reported_by': session_id,
+        # Into the admin moderation queue (GET /admin/reports reads it).
+        db.collection('content_reports').add({
+            'content_type': PEER_CHAT_MESSAGES,
+            'content_id': message_id,
             'reason': reason,
-            'timestamp': datetime.now(UTC).isoformat(),
+            'reported_by': g.get('user_id'),
+            'created_at': datetime.now(UTC),
             'status': 'pending'
         })
 
