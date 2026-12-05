@@ -39,9 +39,28 @@ interface ForecastData {
 interface TemporalPattern {
   type: string;
   strength: number;
-  description: string;
-  clinical_significance?: string;
+  /** Hours in Swedish time, weekday 0 = Monday. */
+  best_hour?: number | null;
+  worst_hour?: number | null;
+  best_weekday?: number | null;
 }
+
+const WEEKDAYS_PLURAL = ['måndagar', 'tisdagar', 'onsdagar', 'torsdagar', 'fredagar', 'lördagar', 'söndagar'];
+const clock = (hour: number) => `kl. ${String(hour).padStart(2, '0')}`;
+
+/** The pattern's title and sentence in Swedish, or null for one the page does not know. */
+const describePattern = (pattern: TemporalPattern): { title: string; text: string } | null => {
+  if (pattern.type === 'circadian' && pattern.best_hour != null && pattern.worst_hour != null) {
+    return {
+      title: 'Tid på dygnet',
+      text: `Ditt humör brukar vara bättre runt ${clock(pattern.best_hour)} och lägre runt ${clock(pattern.worst_hour)}.`,
+    };
+  }
+  if (pattern.type === 'weekly' && pattern.best_weekday != null && WEEKDAYS_PLURAL[pattern.best_weekday]) {
+    return { title: 'Veckodag', text: `Ditt humör brukar vara bäst på ${WEEKDAYS_PLURAL[pattern.best_weekday]}.` };
+  }
+  return null;
+};
 
 interface RawForecastItem {
   date: string;
@@ -394,15 +413,17 @@ export const MoodForecastView: React.FC = () => {
             Upptäckta mönster
           </h3>
           <div className="space-y-3">
-            {patterns.map((pattern, idx) => (
+            {patterns.map((pattern) => ({ pattern, words: describePattern(pattern) }))
+              .filter((item): item is { pattern: TemporalPattern; words: { title: string; text: string } } => item.words !== null)
+              .map(({ pattern, words }) => (
               <div
-                key={idx}
+                key={pattern.type}
                 className="flex items-start gap-3 p-3 bg-gray-50 dark:bg-gray-700 rounded-lg"
               >
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-900 dark:text-white capitalize">
-                      {pattern.type}
+                    <span className="text-sm font-medium text-gray-900 dark:text-white">
+                      {words.title}
                     </span>
                     <div className="flex-1 h-1 bg-gray-200 rounded-full overflow-hidden">
                       <div
@@ -415,13 +436,8 @@ export const MoodForecastView: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                    {pattern.description}
+                    {words.text}
                   </p>
-                  {pattern.clinical_significance && (
-                    <p className="text-xs text-indigo-600 mt-1">
-                      💡 {pattern.clinical_significance}
-                    </p>
-                  )}
                 </div>
               </div>
             ))}
