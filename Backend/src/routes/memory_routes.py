@@ -55,6 +55,26 @@ def _validate_file_path(file_path: str) -> bool:
     return bool(FILE_PATH_PATTERN.match(normalized))
 
 
+def memory_files(memory_data: dict, owner_id: str) -> list[str]:
+    """Every storage file a memory names, inside its owner's folder only.
+
+    Old audio memories keep one `file_path`. Journal memories keep
+    `media.audio` and `media.photos`, and each photo has a
+    `<photo>_thumb.jpg` beside it (multimedia_memory_routes).
+    """
+    if not owner_id:
+        return []
+    folder = f"memories/{owner_id}/"
+    media = memory_data.get("media") or {}
+    photos = [p for p in (media.get("photos") or []) if isinstance(p, str)]
+    named = [memory_data.get("file_path"), media.get("audio"), *photos]
+    named += [f"{p.rsplit('.', 1)[0]}_thumb.jpg" for p in photos]
+    return [
+        p for p in named
+        if isinstance(p, str) and p.startswith(folder) and '..' not in p and '\\' not in p
+    ]
+
+
 # ============================================================================
 # File validation
 # ============================================================================
@@ -336,7 +356,6 @@ def delete_memory(memory_id: str) -> Response | tuple[Response, int]:
 
         memory_data = memory_doc.to_dict()
         memory_user_id = memory_data.get("user_id")
-        file_path = memory_data.get("file_path")
 
         # Authorization check: user can only delete their own memories
         if memory_user_id != current_user_id:
@@ -347,17 +366,17 @@ def delete_memory(memory_id: str) -> Response | tuple[Response, int]:
             )
             return APIResponse.forbidden("You can only delete your own memories")
 
-        # Delete from Firebase Storage if file exists
-        if file_path:
-            try:
-                bucket_name = os.getenv("FIREBASE_STORAGE_BUCKET", "lugn-trygg-53d75.firebasestorage.app")
-                bucket = storage.bucket(bucket_name)
-                blob = bucket.blob(file_path)
-                if blob.exists():
-                    blob.delete()
-                    logger.info(f"✅ Deleted file from storage: {file_path}")
-            except Exception as storage_error:
-                logger.warning(f"⚠️ Could not delete file from storage: {storage_error}")
+        files = memory_files(memory_data, current_user_id or "")
+        if files:
+            bucket_name = os.getenv("FIREBASE_STORAGE_BUCKET", "lugn-trygg-53d75.firebasestorage.app")
+            bucket = storage.bucket(bucket_name)
+            for path in files:
+                try:
+                    blob = bucket.blob(path)
+                    if blob.exists():
+                        blob.delete()
+                except Exception as storage_error:
+                    logger.warning(f"⚠️ Could not delete a memory file from storage: {type(storage_error).__name__}")
 
         # Delete from Firestore
         db.collection("memories").document(memory_id).delete()
@@ -365,7 +384,7 @@ def delete_memory(memory_id: str) -> Response | tuple[Response, int]:
         audit_log(
             event_type="MEMORY_DELETED",
             user_id=current_user_id or "unknown",
-            details={"memory_id": memory_id, "file_path": file_path}
+            details={"memory_id": memory_id, "files": len(files)}
         )
 
         logger.info(f"✅ MEMORY - Deleted memory {memory_id} for user {current_user_id}")
