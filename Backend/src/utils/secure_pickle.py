@@ -19,9 +19,13 @@ Format
 
 Key
 ---
-Derived from ``ENCRYPTION_KEY``. When that is unset a random per-process key is
-generated, which means on-disk caches deliberately fail verification and get
-rebuilt — a loud, safe default rather than a silent one.
+HMAC-SHA256 of a fixed label under ``JWT_SECRET_KEY``, a secret only the
+server has. It used to be the shared encryption key, which the setup told
+operators to give the same value as the public frontend key: anyone could then
+sign a pickle the server would load. When the secret is unset a random
+per-process key is used, so on-disk caches fail verification and are rebuilt
+— a loud, safe default rather than a silent one. Rotating the secret does the
+same, once.
 """
 
 from __future__ import annotations
@@ -29,7 +33,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
-import os
 import pickle  # noqa: S403 — every load here is HMAC-verified first
 from pathlib import Path
 from typing import Any
@@ -46,35 +49,27 @@ class PickleIntegrityError(Exception):
 _cached_key: bytes | None = None
 
 
-def _hmac_key() -> bytes:
-    """Derive the signing key from ENCRYPTION_KEY, warning loudly if absent."""
-    global _cached_key
-    if _cached_key is not None:
-        return _cached_key
+_KEY_LABEL = b"lugn-trygg/pickle-signing/v1"
 
-    raw = os.getenv("ENCRYPTION_KEY", "")
-    if not raw:
-        logger.warning(
-            "ENCRYPTION_KEY is not set — signed-pickle verification will use an "
-            "ephemeral random key, so any cached model on disk fails integrity "
-            "verification and is rebuilt on every restart. Set ENCRYPTION_KEY in "
-            "production."
-        )
-        _cached_key = os.urandom(32)
-    else:
-        _cached_key = raw.encode()
+
+def signing_key() -> bytes:
+    """The pickle signing key, derived from the server secret (utils/server_keys)."""
+    global _cached_key
+    if _cached_key is None:
+        from .server_keys import derive_server_key
+        _cached_key = derive_server_key(_KEY_LABEL)
     return _cached_key
 
 
 def reset_key_cache() -> None:
-    """Drop the memoised key so tests can patch ENCRYPTION_KEY between cases."""
+    """Drop the memoised key so tests can change JWT_SECRET_KEY between cases."""
     global _cached_key
     _cached_key = None
 
 
 def sign_bytes(payload: bytes) -> bytes:
     """Return ``payload`` with its HMAC-SHA256 signature appended."""
-    return payload + hmac.new(_hmac_key(), payload, hashlib.sha256).digest()
+    return payload + hmac.new(signing_key(), payload, hashlib.sha256).digest()
 
 
 def dump_signed(obj: Any, path: str | Path) -> None:
@@ -98,7 +93,7 @@ def load_verified(path: str | Path) -> Any:
         raise PickleIntegrityError(f"{path}: too small to contain a signature")
 
     payload, stored_sig = raw[:-SIGNATURE_BYTES], raw[-SIGNATURE_BYTES:]
-    expected_sig = hmac.new(_hmac_key(), payload, hashlib.sha256).digest()
+    expected_sig = hmac.new(signing_key(), payload, hashlib.sha256).digest()
     if not hmac.compare_digest(stored_sig, expected_sig):
         raise PickleIntegrityError(f"{path}: HMAC signature mismatch")
 

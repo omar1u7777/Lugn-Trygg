@@ -7,6 +7,8 @@ MLSentimentService already had an HMAC guard; this module is that guard
 extracted so both share it.
 """
 
+import hashlib
+import hmac
 import pickle
 
 import pytest
@@ -22,8 +24,8 @@ from src.utils.secure_pickle import (
 
 @pytest.fixture(autouse=True)
 def _fixed_key(monkeypatch):
-    """Pin the signing key so signatures are stable across cases."""
-    monkeypatch.setenv("ENCRYPTION_KEY", "test-key-for-signing-pickles")
+    """Pin the server secret the signing key comes from."""
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-server-secret-for-signing-pickles")
     secure_pickle.reset_key_cache()
     yield
     secure_pickle.reset_key_cache()
@@ -103,7 +105,7 @@ def test_signature_changes_with_key(tmp_path, monkeypatch):
     payload = pickle.dumps({"a": 1})
     first = sign_bytes(payload)
 
-    monkeypatch.setenv("ENCRYPTION_KEY", "a-completely-different-key")
+    monkeypatch.setenv("JWT_SECRET_KEY", "a-completely-different-secret")
     secure_pickle.reset_key_cache()
     second = sign_bytes(payload)
 
@@ -114,8 +116,40 @@ def test_file_signed_with_another_key_is_rejected(tmp_path, monkeypatch):
     path = tmp_path / "model.pkl"
     dump_signed({"weights": [1, 2, 3]}, path)
 
-    monkeypatch.setenv("ENCRYPTION_KEY", "rotated-key")
+    monkeypatch.setenv("JWT_SECRET_KEY", "rotated-secret")
     secure_pickle.reset_key_cache()
 
     with pytest.raises(PickleIntegrityError):
         load_verified(path)
+
+
+# ENCRYPTION_KEY was also the signing key, and the setup told operators to
+# give it the same value as VITE_ENCRYPTION_KEY, which is in the public
+# bundle: anyone could sign a pickle that the server would then load.
+# The key now comes from a server-only secret.
+
+def test_the_public_frontend_key_cannot_sign_a_pickle(tmp_path, monkeypatch):
+    public_key = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"
+    monkeypatch.setenv("ENCRYPTION_KEY", public_key)
+    secure_pickle.reset_key_cache()
+    payload = pickle.dumps({"weights": [6, 6, 6]})
+    path = tmp_path / "model.pkl"
+    path.write_bytes(payload + hmac.new(public_key.encode(), payload, hashlib.sha256).digest())
+
+    with pytest.raises(PickleIntegrityError):
+        load_verified(path)
+
+
+def test_the_signing_key_is_not_the_server_secret_itself(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "server-secret")
+    secure_pickle.reset_key_cache()
+    assert secure_pickle.signing_key() != b"server-secret"
+    assert len(secure_pickle.signing_key()) == 32
+
+
+def test_the_sentiment_model_is_signed_with_the_same_key(monkeypatch):
+    from src.services.ml_sentiment_service import MLSentimentService
+
+    monkeypatch.setenv("ENCRYPTION_KEY", "a-public-value")
+    secure_pickle.reset_key_cache()
+    assert MLSentimentService._build_hmac_key() == secure_pickle.signing_key()

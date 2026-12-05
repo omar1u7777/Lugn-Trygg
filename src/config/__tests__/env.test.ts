@@ -5,7 +5,6 @@ import { vi, describe, it, expect, beforeEach } from 'vitest';
 import {
   getEnvValue,
   getBackendUrl,
-  getEncryptionKey,
   getDashboardHeroImageId,
   getWellnessHeroImageId,
   getJournalHeroImageId,
@@ -46,37 +45,6 @@ describe('env config', () => {
       const url = getBackendUrl();
       expect(typeof url).toBe('string');
       expect(url.length).toBeGreaterThan(0);
-    });
-  });
-
-  describe('getEncryptionKey', () => {
-    it('returns a string key (random in dev)', () => {
-      const key = getEncryptionKey();
-      expect(typeof key).toBe('string');
-      expect(key.length).toBeGreaterThan(0);
-    });
-
-    it('returns same key on subsequent calls (memoized fallback)', () => {
-      const key1 = getEncryptionKey();
-      const key2 = getEncryptionKey();
-      expect(key1).toBe(key2);
-    });
-
-    it('uses process.env value when set to valid key', () => {
-      const original = process.env.VITE_ENCRYPTION_KEY;
-      process.env.VITE_ENCRYPTION_KEY = 'my-real-encryption-key-abc123def456';
-      const key = getEncryptionKey();
-      expect(key).toBe('my-real-encryption-key-abc123def456');
-      process.env.VITE_ENCRYPTION_KEY = original;
-    });
-
-    it('ignores placeholder values', () => {
-      const original = process.env.VITE_ENCRYPTION_KEY;
-      process.env.VITE_ENCRYPTION_KEY = 'your-encryption-key-here';
-      const key = getEncryptionKey();
-      // Should fall back to the session random key
-      expect(key).not.toBe('your-encryption-key-here');
-      process.env.VITE_ENCRYPTION_KEY = original;
     });
   });
 

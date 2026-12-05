@@ -274,7 +274,6 @@ Copy `.env.example` to `.env` and fill in your values. Key variables:
 | `VITE_FIREBASE_API_KEY` | Yes | Firebase Web API key |
 | `VITE_FIREBASE_AUTH_DOMAIN` | Yes | Firebase Auth domain |
 | `VITE_FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
-| `VITE_ENCRYPTION_KEY` | Yes | 64-char hex key for client-side encryption |
 | `VITE_SENTRY_DSN` | No | Sentry error tracking DSN |
 | `VITE_AMPLITUDE_API_KEY` | No | Amplitude analytics key |
 | `VITE_GOOGLE_CLIENT_ID` | No | Google OAuth client ID |

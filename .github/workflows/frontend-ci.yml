@@ -95,7 +95,6 @@ jobs:
         run: npx vitest run --coverage --pool=forks --maxWorkers=1
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-          VITE_ENCRYPTION_KEY: a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2 # gitleaks:allow
           VITE_FIREBASE_API_KEY: ci-test-api-key
           VITE_FIREBASE_AUTH_DOMAIN: ci-test.firebaseapp.com
           VITE_FIREBASE_PROJECT_ID: ci-test-project
@@ -167,7 +166,6 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_ENCRYPTION_KEY: a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2 # gitleaks:allow
           VITE_FIREBASE_API_KEY: ci-test-api-key
           VITE_FIREBASE_AUTH_DOMAIN: ci-test.firebaseapp.com
           VITE_FIREBASE_PROJECT_ID: ci-test-project
@@ -190,6 +188,7 @@ jobs:
             a11y-basics.spec.ts \
             legal-pages.spec.ts \
             consent-prompt.spec.ts \
+            secure-storage.spec.ts \
             --project=chromium \
             --reporter=list
 

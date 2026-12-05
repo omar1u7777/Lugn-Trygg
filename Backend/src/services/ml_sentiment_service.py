@@ -12,7 +12,6 @@ This replaces the primitive keyword_fallback with a trained ML model that:
 import hashlib
 import hmac
 import logging
-import os
 import pickle
 import re
 from pathlib import Path
@@ -211,10 +210,9 @@ class MLSentimentService:
     signature (last 32 bytes of the .pkl file) that is verified before
     ``pickle.loads`` is ever called.  If the signature does not match the
     file is rejected and the model is retrained from the embedded training
-    corpus.  The HMAC key is derived from the ENCRYPTION_KEY env variable;
-    if that variable is absent a random 32-byte key is generated at startup
-    (meaning cached models on disk will fail verification on the next boot —
-    that is intentional; always set ENCRYPTION_KEY in production).
+    corpus.  The HMAC key is derived from the server secret JWT_SECRET_KEY
+    (utils/secure_pickle.signing_key); without it a random key is used, so a
+    cached model fails verification on the next boot and is retrained.
 
     Additional mitigations already in place:
     • *.pkl is in .gitignore (prevented from being committed)
@@ -231,19 +229,9 @@ class MLSentimentService:
 
     @classmethod
     def _build_hmac_key(cls) -> bytes:
-        """Derive the HMAC key from ENCRYPTION_KEY env var.
-
-        Logs a WARNING if the key is absent so operators are alerted.
-        """
-        raw = os.getenv("ENCRYPTION_KEY", "")
-        if not raw:
-            logger.warning(
-                "[S2] ENCRYPTION_KEY is not set — ML model HMAC will use an ephemeral "
-                "random key.  Cached models will fail integrity verification on every "
-                "restart.  Set ENCRYPTION_KEY in production to enable persistent caching."
-            )
-            return os.urandom(32)
-        return raw.encode()
+        """The same server-derived key every signed pickle uses (utils/secure_pickle)."""
+        from src.utils.secure_pickle import signing_key
+        return signing_key()
 
     def __init__(self):
         # Build key per-instance so unit tests that patch os.environ pick it up

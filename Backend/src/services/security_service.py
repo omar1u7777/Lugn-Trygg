@@ -8,7 +8,6 @@ and security monitoring for the entire application.
 import hashlib
 import hmac
 import logging
-import os
 import re
 import secrets
 import time
@@ -16,12 +15,8 @@ from datetime import UTC, datetime
 from functools import wraps
 from typing import Any
 
-from ..config import ENCRYPTION_KEY
-
-# HIPAA_ENCRYPTION_KEY is optional and defined in security_config
-HIPAA_ENCRYPTION_KEY = os.getenv('HIPAA_ENCRYPTION_KEY', '')
-
 from ..utils.error_handling import handle_service_errors
+from ..utils.server_keys import derive_server_key
 from . import IAuditService
 from .tamper_detection_service import tamper_detection_service
 
@@ -32,16 +27,9 @@ class SecurityService:
 
     def __init__(self, audit_service: IAuditService):
         self.audit = audit_service
-        self._encryption_key = ENCRYPTION_KEY.encode() if ENCRYPTION_KEY else None
-        if not self._encryption_key:
-            logger.critical("⚠️ ENCRYPTION_KEY not set! Generating random key — encrypted data will NOT survive restarts!")
-            from cryptography.fernet import Fernet as _FernetCls
-            self._encryption_key = _FernetCls.generate_key()
-        self._hipaa_key = HIPAA_ENCRYPTION_KEY.encode() if HIPAA_ENCRYPTION_KEY else None
-        if not self._hipaa_key:
-            logger.warning("⚠️ HIPAA_ENCRYPTION_KEY not set — using random key")
-            from cryptography.fernet import Fernet as _FernetCls
-            self._hipaa_key = _FernetCls.generate_key()
+        # Signs CSRF tokens. A server-only key: it used to be the shared
+        # encryption key, set to the same value as the public frontend one.
+        self._signing_key = derive_server_key(b"lugn-trygg/csrf/v1")
         self._rate_limit_store: dict[str, list] = {}  # In-memory rate limit tracking
 
     def mask_ip(self, ip_address: str | None) -> str:
@@ -95,40 +83,6 @@ class SecurityService:
                 key = hashlib.pbkdf2_hmac('sha256', password.encode('utf-8'), salt, 100000)
                 return hmac.compare_digest(key, stored_key)
             return False
-
-    @handle_service_errors
-    def encrypt_sensitive_data(self, data: str, hipaa_compliant: bool = False) -> str:
-        """Encrypt sensitive data using AES"""
-        try:
-            from cryptography.fernet import Fernet
-            key = self._hipaa_key if hipaa_compliant else self._encryption_key
-            f = Fernet(key)
-            return f.encrypt(data.encode()).decode()
-        except ImportError:
-            # Fallback: use HMAC-based obfuscation (less secure but not plaintext)
-            logger.warning("Cryptography library not available, using HMAC-based fallback")
-            import base64
-            key = self._hipaa_key if hipaa_compliant else self._encryption_key
-            mac = hmac.new(key, data.encode(), hashlib.sha256).hexdigest()
-            encoded = base64.b64encode(data.encode()).decode()
-            return f"hmac:{mac}:{encoded}"
-
-    @handle_service_errors
-    def decrypt_sensitive_data(self, encrypted_data: str, hipaa_compliant: bool = False) -> str:
-        """Decrypt sensitive data"""
-        try:
-            from cryptography.fernet import Fernet
-            key = self._hipaa_key if hipaa_compliant else self._encryption_key
-            f = Fernet(key)
-            return f.decrypt(encrypted_data.encode()).decode()
-        except ImportError as err:
-            # Fallback: decode HMAC-based obfuscation
-            if encrypted_data.startswith('hmac:'):
-                import base64
-                parts = encrypted_data.split(':', 2)
-                if len(parts) == 3:
-                    return base64.b64decode(parts[2]).decode()
-            raise ValueError("Cannot decrypt data: cryptography library not available") from err
 
     @handle_service_errors
     def generate_secure_token(self, length: int = 32) -> str:
@@ -276,7 +230,7 @@ class SecurityService:
         """Generate CSRF token for session"""
         timestamp = str(int(time.time()))
         message = f"{session_id}:{timestamp}"
-        signature = hmac.new(self._encryption_key, message.encode(), hashlib.sha256).hexdigest()
+        signature = hmac.new(self._signing_key, message.encode(), hashlib.sha256).hexdigest()
         return f"{timestamp}:{signature}"
 
     @handle_service_errors
@@ -291,7 +245,7 @@ class SecurityService:
                 return False
 
             message = f"{session_id}:{timestamp_str}"
-            expected_signature = hmac.new(self._encryption_key, message.encode(), hashlib.sha256).hexdigest()
+            expected_signature = hmac.new(self._signing_key, message.encode(), hashlib.sha256).hexdigest()
 
             return hmac.compare_digest(signature, expected_signature)
         except (ValueError, TypeError):
