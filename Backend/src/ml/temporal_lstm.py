@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -87,6 +88,24 @@ def _score_on_forecast_scale(entry: dict) -> float | None:
     return None
 
 
+LOCAL_TZ = ZoneInfo('Europe/Stockholm')
+
+
+def _local_time(stamp: Any) -> datetime | None:
+    """A log's time in Sweden, or None if it cannot be read. A time without a
+    zone is taken as UTC, which is how the logs are written."""
+    if isinstance(stamp, str):
+        try:
+            stamp = datetime.fromisoformat(stamp.replace('Z', '+00:00'))
+        except ValueError:
+            return None
+    if not isinstance(stamp, datetime):
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=UTC)
+    return stamp.astimezone(LOCAL_TZ)
+
+
 def _entry_day(entry: dict) -> date | None:
     """The calendar day (UTC) an entry was logged, or None if it cannot be read."""
     stamp = entry.get('timestamp')
@@ -118,11 +137,16 @@ def daily_mood_series(entries: list[dict]) -> list[tuple[date, float]]:
 
 @dataclass
 class TemporalPattern:
-    """Discovered temporal pattern in mood data."""
-    pattern_type: str  # 'circadian', 'weekly', 'monthly', 'trend'
+    """A pattern in when the person's mood is higher or lower.
+
+    The page writes the sentence in Swedish from these fields: hours are in
+    Swedish time, weekdays count from 0 = Monday.
+    """
+    pattern_type: str  # 'circadian' or 'weekly'
     strength: float  # 0-1
-    description: str
-    clinical_significance: str | None
+    best_hour: int | None = None
+    worst_hour: int | None = None
+    best_weekday: int | None = None
 
 
 class TemporalAttentionLSTM:
@@ -579,58 +603,44 @@ class TemporalAttentionLSTM:
         return forecasts
 
     def discover_patterns(self, mood_entries: list[dict]) -> list[TemporalPattern]:
-        """
-        Discover temporal patterns in mood data using LSTM attention weights.
-        """
-        patterns = []
+        """When in the day and the week the mood score is higher or lower.
 
+        Read from the score every log has (on the -1..1 forecast scale), in
+        Swedish time. A log without a score or a readable time is skipped.
+        """
         if len(mood_entries) < 30:
-            return patterns
+            return []
 
-        # Circadian pattern
-        hourly_moods = {}
+        by_hour: dict[int, list[float]] = {}
+        by_weekday: dict[int, list[float]] = {}
         for entry in mood_entries:
-            ts = entry.get('timestamp', datetime.now())
-            if isinstance(ts, str):
-                ts = datetime.fromisoformat(ts.replace('Z', '+00:00'))
-            hour = ts.hour
-            if hour not in hourly_moods:
-                hourly_moods[hour] = []
-            hourly_moods[hour].append(entry.get('valence', 0))
+            value = _score_on_forecast_scale(entry)
+            when = _local_time(entry.get('timestamp'))
+            if value is None or when is None:
+                continue
+            by_hour.setdefault(when.hour, []).append(value)
+            by_weekday.setdefault(when.weekday(), []).append(value)
 
-        if hourly_moods:
-            hour_variability = np.std([np.mean(moods) for moods in hourly_moods.values()])
-            if hour_variability > 0.2:
-                best_hour = max(hourly_moods.items(), key=lambda x: np.mean(x[1]))[0]
-                worst_hour = min(hourly_moods.items(), key=lambda x: np.mean(x[1]))[0]
+        patterns = []
+        if len(by_hour) >= 2:
+            means = {hour: float(np.mean(values)) for hour, values in by_hour.items()}
+            variability = float(np.std(list(means.values())))
+            if variability > 0.2:
                 patterns.append(TemporalPattern(
                     pattern_type='circadian',
-                    strength=min(hour_variability * 2, 1.0),
-                    description=f'Mood typically better at {best_hour}:00, lower at {worst_hour}:00',
-                    clinical_significance='Consider scheduling activities during high-mood hours'
+                    strength=min(variability * 2, 1.0),
+                    best_hour=max(means, key=means.get),
+                    worst_hour=min(means, key=means.get),
                 ))
 
-        # Weekly pattern
-        daily_moods = {}
-        for entry in mood_entries:
-            ts = entry.get('timestamp', datetime.now())
-            if isinstance(ts, str):
-                ts = datetime.fromisoformat(ts.replace('Z', '+00:00'))
-            day = ts.weekday()
-            if day not in daily_moods:
-                daily_moods[day] = []
-            daily_moods[day].append(entry.get('valence', 0))
-
-        if len(daily_moods) >= 5:
-            day_variability = np.std([np.mean(moods) for moods in daily_moods.values()])
-            if day_variability > 0.15:
-                best_day = max(daily_moods.items(), key=lambda x: np.mean(x[1]))[0]
-                day_names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        if len(by_weekday) >= 5:
+            means = {day: float(np.mean(values)) for day, values in by_weekday.items()}
+            variability = float(np.std(list(means.values())))
+            if variability > 0.15:
                 patterns.append(TemporalPattern(
                     pattern_type='weekly',
-                    strength=min(day_variability * 3, 1.0),
-                    description=f'Mood typically highest on {day_names[best_day]}',
-                    clinical_significance='Plan challenging activities on good days'
+                    strength=min(variability * 3, 1.0),
+                    best_weekday=max(means, key=means.get),
                 ))
 
         return patterns

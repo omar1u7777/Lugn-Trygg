@@ -119,5 +119,32 @@ describe('MoodForecastView', () => {
     expect(screen.getByText('6.0/10')).toBeInTheDocument();
     expect(screen.queryByText('Genomsnittligt humör')).toBeNull();
   });
-});
 
+  // The patterns came as English sentences from the server ("Mood typically
+  // better at 8:00, lower at 20:00", hours in UTC) under the raw type name
+  // "circadian". The server now sends the hours (Swedish time) and weekday,
+  // and the page says it in Swedish.
+  it('says the patterns in Swedish', async () => {
+    get.mockResolvedValue({
+      data: {
+        success: true,
+        data: {
+          forecasts: [day(1, 0.1), day(2, 0.12)],
+          model_type: 'score_trend',
+          temporal_patterns: [
+            { type: 'circadian', strength: 0.6, best_hour: 9, worst_hour: 21 },
+            { type: 'weekly', strength: 0.5, best_weekday: 1 },
+          ],
+        },
+      },
+    });
+
+    render(<MoodForecastView />);
+
+    expect(await screen.findByText('Ditt humör brukar vara bättre runt kl. 09 och lägre runt kl. 21.')).toBeInTheDocument();
+    expect(screen.getByText('Ditt humör brukar vara bäst på tisdagar.')).toBeInTheDocument();
+    expect(screen.getByText('Tid på dygnet')).toBeInTheDocument();
+    expect(screen.getByText('Veckodag')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/circadian|weekly|Mood typically/);
+  });
+});

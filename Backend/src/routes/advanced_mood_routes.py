@@ -279,8 +279,9 @@ def get_advanced_forecast():
                 {
                     'type': p.pattern_type,
                     'strength': p.strength,
-                    'description': p.description,
-                    'clinical_significance': p.clinical_significance
+                    'best_hour': p.best_hour,
+                    'worst_hour': p.worst_hour,
+                    'best_weekday': p.best_weekday,
                 }
                 for p in patterns
             ]
