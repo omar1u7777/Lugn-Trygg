@@ -12,6 +12,7 @@ from ..utils.client_error import ClientError
 from ..utils.context_cache import invalidate_user_context
 from ..utils.emergency_contacts import EmergencyContactError, normalize_contacts
 from ..utils.input_sanitization import sanitize_text
+from ..utils.notification_prefs import push_allowed
 from ..utils.response_utils import APIResponse
 from ..utils.wellness_goals import extract_and_validate_wellness_goals
 
@@ -167,7 +168,12 @@ def get_user_profile():
             "email": email,
             "language": user_data.get('language', 'sv'),
             "timezone": user_data.get('timezone', 'Europe/Stockholm'),
-            "preferences": user_data.get('preferences', {}),
+            # The push toggle shows what is in effect, not just what was
+            # saved: never set, it follows the browser permission.
+            "preferences": {
+                **(user_data.get('preferences') or {}),
+                "pushNotifications": push_allowed(user_data),
+            },
             "createdAt": user_data.get('createdAt'),
             "updatedAt": user_data.get('updatedAt')
         }

@@ -11,6 +11,7 @@ from threading import Thread
 
 from src.firebase_config import db
 from src.services.daily_insight_service_v2 import get_insight_generator
+from src.utils.notification_prefs import daily_reminder_due, push_allowed
 from src.utils.push_token import push_token_of
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ class InsightNotificationScheduler:
         retention_claim = FirestoreLeaseLock('data_retention_enforcement')
         health_sync_claim = FirestoreLeaseLock('health_auto_sync')
         erasure_claim = FirestoreLeaseLock('account_erasure')
+        reminder_claim = FirestoreLeaseLock('daily_reminders')
 
         while self.is_running:
             try:
@@ -96,12 +98,62 @@ class InsightNotificationScheduler:
                 if current_hour == 5 and erasure_claim.try_claim_period(20 * 3600):
                     self._run_account_erasure()
 
+                # Daily reminders, each at its owner's time (Europe/Stockholm).
+                # Every hour, once per ~hour across all workers.
+                if reminder_claim.try_claim_period(3000):
+                    self._send_daily_reminders()
+
                 # Sleep for 1 hour
                 time.sleep(3600)
 
             except Exception as e:
                 logger.error(f"Scheduler error: {e}")
                 time.sleep(300)  # Retry in 5 min on error
+
+    # Users read per run. The query is on one boolean field; with more
+    # reminders than this per run, the next run picks up those still due.
+    REMINDER_BATCH = 500
+
+    def _send_daily_reminders(self, now: datetime | None = None) -> int:
+        """Send today's reminder to everyone whose time has come; returns how many.
+
+        The recommendations page promised "a reminder every day at 09:00" and
+        nothing sent it.
+        """
+        from datetime import UTC
+
+        from google.cloud.firestore import FieldFilter
+
+        now = now or datetime.now(UTC)
+        sent = 0
+        try:
+            users = db.collection('users').where(
+                filter=FieldFilter('dailyRemindersEnabled', '==', True)
+            ).limit(self.REMINDER_BATCH)
+            for user_doc in users.stream():
+                user_data = user_doc.to_dict() or {}
+                if not daily_reminder_due(user_data, now):
+                    continue
+                try:
+                    from firebase_admin import messaging
+                    messaging.send(messaging.Message(
+                        notification=messaging.Notification(
+                            title='Lugn & Trygg',
+                            body='Hur mår du i dag? Ta en minut och logga ditt humör.',
+                        ),
+                        data={'type': 'daily_reminder', 'url': '/mood-basic'},
+                        token=push_token_of(user_data),
+                    ))
+                except Exception as send_err:
+                    logger.warning("Daily reminder not sent: %s", type(send_err).__name__)
+                    continue
+                db.collection('users').document(user_doc.id).update({'lastReminderSent': now.isoformat()})
+                sent += 1
+            if sent:
+                logger.info("Sent %d daily reminders", sent)
+        except Exception as e:
+            logger.error("Daily reminders failed: %s", type(e).__name__)
+        return sent
 
     def _run_health_auto_sync(self):
         """Run the nightly health-provider sync under telemetry."""
@@ -228,10 +280,6 @@ class InsightNotificationScheduler:
                 if user_data.get('is_active') is False:
                     continue
 
-                # Check user preferences
-                if user_data.get('insights_enabled', True) is False:
-                    continue
-
                 # Generate insights
                 generator = get_insight_generator()
                 insights = generator.generate_insights(user_id)
@@ -341,6 +389,11 @@ class InsightNotificationScheduler:
             user_data = user_doc.to_dict() or {}
             if user_data.get('is_active') is False:
                 # Closed account: nothing is sent to it, now or later.
+                return self.UNDELIVERABLE
+
+            # The person's own choice (utils/notification_prefs.py). The
+            # insight stays in the app; only the push is not sent.
+            if not push_allowed(user_data):
                 return self.UNDELIVERABLE
 
             fcm_token = push_token_of(user_data)
