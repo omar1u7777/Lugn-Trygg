@@ -426,7 +426,9 @@
     "crisisMind": "💙 Mind: 90101 (dygnet runt)",
     "crisisDisclaimer": "Lugn & Trygg ersätter inte professionell vård. Sök hjälp om du mår dåligt.",
     "voicePremium": "Röst är en Premium-funktion",
-    "voicePremiumAction": "Röst är en Premium-funktion — uppgradera"
+    "voicePremiumAction": "Röst är en Premium-funktion — uppgradera",
+    "consentRequired": "AI-chatten kräver ditt samtycke till AI-analys.",
+    "changeConsent": "Ändra samtycke"
   },
   "subscription": {
     "title": "Uppgradera till Premium",
@@ -497,10 +499,16 @@
       "Rätt att invända mot behandling"
     ],
     "consentTitle": "Samtycke till behandling",
+    "termsOfService": "Användarvillkor",
+    "termsOfServiceDesc": "Jag har läst och godkänner användarvillkoren.",
+    "privacyPolicy": "Integritetspolicy",
+    "privacyPolicyDesc": "Jag har läst integritetspolicyn och vet hur mina uppgifter behandlas.",
     "dataProcessing": "Nödvändig databehandling",
     "dataProcessingDesc": "Behandling av dina humörloggar och välbefinnandedata för att tillhandahålla appens grundfunktioner.",
     "aiAnalysis": "AI-analys",
     "aiAnalysisDesc": "Användning av AI för att ge personliga insikter och rekommendationer baserat på dina data.",
+    "voiceProcessing": "Röstanalys",
+    "voiceProcessingDesc": "Att dina röstinspelningar skrivs ut och analyseras för känslor. Inspelningarna sparas privat och delas inte.",
     "storage": "Lagring av data",
     "storageDesc": "Lagring av dina data i säkra molntjänster för att säkerställa tillgång och säkerhetskopiering.",
     "marketing": "Marknadsföring",
@@ -508,7 +516,7 @@
     "requiredNote": "* Nödvändigt för att använda appen. Du kan när som helst ändra dina val i inställningarna.",
     "acceptAndContinue": "Godkänn och fortsätt",
     "saving": "Sparar...",
-    "cancel": "Avbryt",
+    "cancel": "Avbryt och logga ut",
     "requiredConsentError": "Du måste godkänna nödvändig databehandling och lagring för att använda appen.",
     "saveError": "Kunde inte spara samtycke. Försök igen."
   },

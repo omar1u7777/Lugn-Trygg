@@ -1009,6 +1009,15 @@ class TestTwoFactorPendingToken:
 # ---------------------------------------------------------------------------
 
 class TestConsentEnforcement:
+    @pytest.fixture(autouse=True)
+    def _restore_check_consent(self):
+        # The helper below swaps check_consent on the shared instance; put it
+        # back so later tests see the real method.
+        from src.services.consent_service import consent_service
+        original = consent_service.check_consent
+        yield
+        consent_service.check_consent = original
+
     def _make_app_and_view(self, consent_status, strict=False, raise_err=False):
         from flask import Flask, g
 

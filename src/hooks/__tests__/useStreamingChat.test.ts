@@ -157,6 +157,47 @@ describe('useStreamingChat', () => {
     );
   });
 
+  // A 403 was always taken for an expired CSRF token: the request was sent a
+  // second time and the server's English sentence reached the chat. A 403 for
+  // a missing consent now ends at once with its code, so the chat can ask.
+  it('reports a missing consent with its code and does not resend', async () => {
+    const onError = vi.fn();
+    const refused = mockResponse(null, 403);
+    (refused.json as ReturnType<typeof vi.fn>).mockResolvedValue({
+      success: false, error: 'CONSENT_REQUIRED', consent_type: 'ai_processing',
+    });
+    (refused as unknown as { clone: () => Response }).clone = () => refused;
+    mockFetch.mockResolvedValue(refused);
+
+    const { result } = renderHook(() => useStreamingChat({ onError }));
+    await act(async () => {
+      await result.current.streamMessage('user-1', 'Hi');
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'CONSENT_REQUIRED', consentType: 'ai_processing',
+    }));
+  });
+
+  it('still resends once when a 403 is about the CSRF token', async () => {
+    const onError = vi.fn();
+    const csrf = mockResponse(null, 403);
+    (csrf.json as ReturnType<typeof vi.fn>).mockResolvedValue({ error: 'CSRF-token saknas' });
+    (csrf as unknown as { clone: () => Response }).clone = () => csrf;
+    mockFetch.mockResolvedValueOnce(csrf).mockResolvedValueOnce(
+      mockResponse(createMockStream(['data: {"content":"Hej"}\n\n', 'data: [DONE]\n\n'])),
+    );
+
+    const { result } = renderHook(() => useStreamingChat({ onError }));
+    await act(async () => {
+      await result.current.streamMessage('user-1', 'Hi');
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
   it('aborts previous stream when new message is sent', async () => {
     // First stream: hangs forever (never resolves)
     const hangingStream = new ReadableStream({

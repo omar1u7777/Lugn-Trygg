@@ -453,10 +453,16 @@
       "Right to object to processing"
     ],
     "consentTitle": "Consent for processing",
+    "termsOfService": "Terms of service",
+    "termsOfServiceDesc": "I have read and accept the terms of service.",
+    "privacyPolicy": "Privacy policy",
+    "privacyPolicyDesc": "I have read the privacy policy and know how my data is handled.",
     "dataProcessing": "Required data processing",
     "dataProcessingDesc": "Processing of your mood logs and well-being data to provide the app's core functions.",
     "aiAnalysis": "AI analysis",
     "aiAnalysisDesc": "Use of AI to provide personal insights and recommendations based on your data.",
+    "voiceProcessing": "Voice analysis",
+    "voiceProcessingDesc": "Transcribing your voice recordings and analysing them for emotions. Recordings are stored privately and not shared.",
     "storage": "Data storage",
     "storageDesc": "Storage of your data in secure cloud services to ensure access and backup.",
     "marketing": "Marketing",
@@ -464,7 +470,7 @@
     "requiredNote": "* Required to use the app. You can change your preferences at any time in settings.",
     "acceptAndContinue": "Accept and continue",
     "saving": "Saving...",
-    "cancel": "Cancel",
+    "cancel": "Cancel and sign out",
     "requiredConsentError": "You must accept required data processing and storage to use the app.",
     "saveError": "Could not save consent. Please try again."
   },
@@ -893,7 +899,9 @@
     "crisisMind": "💙 Mind: 90101 (24/7)",
     "crisisDisclaimer": "Lugn & Trygg does not replace professional care. Seek help if you're feeling unwell.",
     "voicePremium": "Voice is a Premium feature",
-    "voicePremiumAction": "Voice is a Premium feature — upgrade"
+    "voicePremiumAction": "Voice is a Premium feature — upgrade",
+    "consentRequired": "The AI chat needs your consent to AI analysis.",
+    "changeConsent": "Change consent"
   },
   "voiceRecorder": {
     "title": "🎤 Voice Recording",

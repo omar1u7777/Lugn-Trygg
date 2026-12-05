@@ -6,6 +6,7 @@ import type { AuthContextProps, User } from "../types/index";
 import { tokenStorage, secureStorage, purgeUserScopedStorage } from "../utils/secureStorage";
 import { logger } from '../utils/logger';
 import { clearDashboardCache } from "../hooks/useDashboardData";
+import { useConsentPrompt } from "../features/consent/useConsentPrompt";
 
 // 🎯 Skapa AuthContext för att hantera autentisering globalt i appen
 export const AuthContext = createContext<AuthContextProps | undefined>(undefined);
@@ -219,6 +220,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return () => window.removeEventListener('auth:force-logout', handleForceLogout);
   }, [navigate]);
 
+  const openConsentModal = useCallback(() => setIsConsentModalOpen(true), [setIsConsentModalOpen]);
+
+  // Ask for the consents a signed-in user has never answered.
+  useConsentPrompt(user, openConsentModal);
+
   // �📦 Optimera prestanda genom att memo-isera autentiseringskontexten
   const value = useMemo<AuthContextProps>(
     () => ({ 
@@ -229,14 +235,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       isLoggedIn, 
       login, 
       logout: handleLogout,
-      isInitialized: uiState.isInitialized 
+      isInitialized: uiState.isInitialized,
+      openConsentModal,
+      isConsentModalOpen: uiState.isConsentModalOpen,
     }),
-    [user, token, login, handleLogout, isLoggedIn, uiState.isInitialized]
+    [user, token, login, handleLogout, isLoggedIn, uiState.isInitialized, openConsentModal, uiState.isConsentModalOpen]
   );
 
   const handleConsentClose = () => {
     setIsConsentModalOpen(false);
-    navigate("/dashboard");
+  };
+
+  // Declining the consents the app needs means not using it: sign out.
+  const handleConsentCancel = () => {
+    setIsConsentModalOpen(false);
+    void handleLogout();
   };
 
   return (
@@ -246,6 +259,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         <ConsentModal
           isOpen={uiState.isConsentModalOpen}
           onClose={handleConsentClose}
+          onCancel={handleConsentCancel}
         />
       )}
     </AuthContext.Provider>

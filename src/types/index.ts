@@ -78,4 +78,8 @@ export type AuthContextProps = {
   login: (accessToken: string, emailOrUser: string | User, userId?: string) => Promise<void>;
   logout: () => Promise<void>;
   isInitialized?: boolean;
+  /** Opens the consent dialog, e.g. after the server refused for lack of consent. */
+  openConsentModal?: () => void;
+  /** True while the consent dialog is shown; other dialogs wait for it. */
+  isConsentModalOpen?: boolean;
 };

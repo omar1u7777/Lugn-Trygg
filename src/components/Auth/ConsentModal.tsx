@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
 import { grantBulkConsents, mapFrontendConsentsToBackend } from '../../api/consent';
 import { logger } from '../../utils/logger';
 import { Dialog } from '../ui/tailwind/Dialog';
 import { Button } from '../ui/tailwind/Button';
 import { Alert } from '../ui/tailwind/Feedback';
-import { extractErrorMessage } from '../../api/errorMessage';
 
 // Define consent types for type safety and maintainability
 const CONSENT_TYPES = {
@@ -16,6 +14,7 @@ const CONSENT_TYPES = {
   marketing: 'marketing',
   termsOfService: 'termsOfService',
   privacyPolicy: 'privacyPolicy',
+  voiceProcessing: 'voiceProcessing',
 } as const;
 
 type ConsentType = typeof CONSENT_TYPES[keyof typeof CONSENT_TYPES];
@@ -27,11 +26,14 @@ interface Consents {
   [CONSENT_TYPES.marketing]: boolean;
   [CONSENT_TYPES.termsOfService]: boolean;
   [CONSENT_TYPES.privacyPolicy]: boolean;
+  [CONSENT_TYPES.voiceProcessing]: boolean;
 }
 
 interface ConsentModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Declining the consents the app needs: the caller signs the user out. */
+  onCancel: () => void;
 }
 
 interface ConsentItem {
@@ -73,6 +75,13 @@ const CONSENT_ITEMS: ConsentItem[] = [
     defaultChecked: false,
   },
   {
+    key: CONSENT_TYPES.voiceProcessing,
+    labelKey: 'consent.voiceProcessing',
+    descKey: 'consent.voiceProcessingDesc',
+    required: false,
+    defaultChecked: false,
+  },
+  {
     key: CONSENT_TYPES.storage,
     labelKey: 'consent.storage',
     descKey: 'consent.storageDesc',
@@ -95,21 +104,8 @@ const buildInitialConsents = (): Consents =>
     return acc;
   }, {} as Consents);
 
-// Utility function for extracting error messages
-const getErrorMessage = (error: unknown, t: (key: string) => string): string => {
-  const fromResponse = extractErrorMessage(error, '');
-  if (fromResponse) {
-    return fromResponse;
-  }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return t('consent.saveError') || 'Kunde inte spara samtycke. Försök igen.';
-};
-
-const ConsentModal: React.FC<ConsentModalProps> = ({ isOpen, onClose }) => {
+const ConsentModal: React.FC<ConsentModalProps> = ({ isOpen, onClose, onCancel }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
 
   const [consents, setConsents] = useState<Consents>(buildInitialConsents);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -155,16 +151,17 @@ const ConsentModal: React.FC<ConsentModalProps> = ({ isOpen, onClose }) => {
       onClose();
     } catch (err) {
       logger.error('Failed to save consent:', err);
-      setError(getErrorMessage(err, t));
+      // Our own Swedish text: the error's message is the server's or the
+      // client's, in English.
+      setError(t('consent.saveError') || 'Kunde inte spara samtycke. Försök igen.');
     } finally {
       setIsSubmitting(false);
     }
   }, [consents, t, onClose]);
 
   const handleCancel = useCallback(() => {
-    // Navigate home via React Router instead of full page reload
-    navigate('/');
-  }, [navigate]);
+    onCancel();
+  }, [onCancel]);
 
   // Check if all required consents are given for submit button
   const canSubmit = !isSubmitting && CONSENT_ITEMS.every(item => !item.required || consents[item.key]);

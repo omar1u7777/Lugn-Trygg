@@ -149,9 +149,19 @@ export const useStreamingChat = (options: UseStreamingChatOptions = {}) => {
         response = await buildRequest();
       }
 
-      // 403 typically means the cached CSRF token expired (backend TTL: 2h).
-      // Clear and retry once with a freshly-issued token.
+      // A 403 is either a missing consent or an expired CSRF token (backend
+      // TTL: 2h). A missing consent ends here with its code so the chat can
+      // ask for it; a CSRF 403 is retried once with a fresh token.
       if (response.status === 403) {
+        const refusal = await response.clone().json().catch(() => ({})) as {
+          error?: string; consent_type?: string;
+        };
+        if (refusal.error === 'CONSENT_REQUIRED' || refusal.error === 'CONSENT_WITHDRAWN') {
+          throw Object.assign(new Error('Consent required'), {
+            code: refusal.error,
+            consentType: refusal.consent_type,
+          });
+        }
         clearCsrfToken();
         logger.warn('Chat stream got 403, retrying once with fresh CSRF token');
         response = await buildRequest();

@@ -203,6 +203,30 @@ describe('WorldClassAIChat', () => {
       // Reset mock implementation for subsequent tests
       useStreamingChatMock.mockReturnValue(defaultStream);
     });
+    // The server refuses chat without AI consent (403 CONSENT_REQUIRED). The
+    // chat said only "something went wrong"; it now says why and opens the
+    // consent dialog on request.
+    it('explains a missing AI consent and opens the consent dialog', async () => {
+      const openConsentModal = vi.fn();
+      let onErrorCb: ((e: Error) => void) | null = null;
+      setupMocks();
+      useAuthMock.mockReturnValue({ user: defaultUser, openConsentModal });
+      useStreamingChatMock.mockImplementation((opts: { onError?: (e: Error) => void }) => {
+        onErrorCb = opts.onError ?? null;
+        return defaultStream;
+      });
+      renderChat();
+      await waitFor(() => expect(screen.getByPlaceholderText('Skriv ditt meddelande...')).toBeInTheDocument());
+
+      await act(async () => {
+        onErrorCb?.(Object.assign(new Error('Consent required'), { code: 'CONSENT_REQUIRED', consentType: 'ai_processing' }));
+      });
+
+      expect(screen.getByText('AI-chatten kräver ditt samtycke till AI-analys.')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Ändra samtycke' }));
+      expect(openConsentModal).toHaveBeenCalledTimes(1);
+      useStreamingChatMock.mockReturnValue(defaultStream);
+    });
     it('clicking suggestion fills input', async () => {
       renderChat();
       await waitFor(() => expect(screen.getByText('Jag är stressad')).toBeInTheDocument());

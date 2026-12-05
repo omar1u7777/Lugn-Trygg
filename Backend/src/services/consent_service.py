@@ -12,6 +12,10 @@ from .audit_service import audit_service
 
 logger = logging.getLogger(__name__)
 
+# check_consent's answer when the consent store could not be read.
+CONSENT_UNAVAILABLE = 'Consent status unavailable'
+
+
 class ConsentService:
     """Service for managing user consent and data processing permissions"""
 
@@ -102,7 +106,7 @@ class ConsentService:
             logger.error(f"Error checking consent for user {user_id}: {str(e)}")
             return {
                 'has_consent': False,
-                'error': 'Consent status unavailable'
+                'error': CONSENT_UNAVAILABLE
             }
 
     def grant_consent(self, user_id: str, consent_type: str, version: str | None = None) -> bool:
@@ -265,35 +269,44 @@ class ConsentService:
             'missing_consents': missing_consents
         }
 
-    def withdrawn_consents(self, user_id: str, consent_types: list[str]) -> list[str]:
-        """Which of these consents the user has withdrawn.
+    def consent_problem(self, user_id: str, consent_types: list[str]) -> tuple[str, str] | None:
+        """The first of these consents the user has not given, as (code, type).
 
-        For a route that only sometimes does the processing a consent covers
-        (a mood log with a recording), where the decorator below would gate
-        every request. Same rule as the decorator: only an explicit withdrawal
-        counts, and a consent store that cannot be read withdraws nothing.
+        code is CONSENT_WITHDRAWN for an explicit withdrawal and
+        CONSENT_REQUIRED for a consent that was never recorded. A consent
+        store that cannot be read refuses nothing, so an outage never blocks
+        the feature.
         """
-        withdrawn = []
         for consent_type in consent_types:
             try:
-                if self.check_consent(user_id, consent_type).get('withdrawn'):
-                    withdrawn.append(consent_type)
-            except Exception:
-                logger.warning("Consent status unavailable for %s", consent_type)
-        return withdrawn
+                status = self.check_consent(user_id, consent_type)
+            except Exception as consent_err:
+                from src.utils.telemetry import telemetry
+                telemetry.degraded(
+                    feature="consent_enforcement",
+                    reason="consent_check_error",
+                    consent_type=consent_type,
+                    error=str(consent_err),
+                )
+                continue
+            if status.get('error') == CONSENT_UNAVAILABLE:
+                continue
+            if status.get('withdrawn'):
+                return 'CONSENT_WITHDRAWN', consent_type
+            if not status.get('has_consent'):
+                return 'CONSENT_REQUIRED', consent_type
+        return None
 
-    def require_consent(self, consent_types: list[str], strict: bool = False):
+    def require_consent(self, consent_types: list[str], strict: bool = True):
         """
-        Decorator enforcing that the caller has not WITHDRAWN the given consents
-        before processing their data (GDPR right to withdraw).
+        Decorator: the caller must have given these consents (GDPR art. 9).
 
-        Semantics (chosen to be enforceable without a data backfill):
-        - Explicitly WITHDRAWN consent  → 403 (the actionable enforcement).
-        - strict=True: also 403 when consent was never recorded.
-        - strict=False (default): a missing record is allowed so pre-existing
-          accounts are not locked out; the frontend consent flow prompts them.
-        - Consent check raises (Firestore down, etc.) → FAIL OPEN + telemetry,
-          so an infra blip can never block every AI/voice request.
+        - Never given (no record) -> 403 CONSENT_REQUIRED. The app asks for
+          missing consents when someone signs in (ConsentPrompt).
+        - Withdrawn -> 403 CONSENT_WITHDRAWN.
+        - strict=False lets a missing record through (only a withdrawal blocks).
+        - The consent store cannot be read -> the request goes through, with
+          telemetry, so an outage never takes the feature down.
 
         Order: place BELOW @jwt_required so g.user_id is populated.
         """
@@ -312,47 +325,25 @@ class ConsentService:
                 if not user_id:
                     return jsonify({'error': 'Authentication required'}), 401
 
-                for consent_type in consent_types:
-                    try:
-                        consent_status = self.check_consent(user_id, consent_type)
-                    except Exception as consent_err:
-                        # Never let a consent-store outage take down the feature.
-                        from src.utils.telemetry import telemetry
-                        telemetry.degraded(
-                            feature="consent_enforcement",
-                            reason="consent_check_error",
-                            consent_type=consent_type,
-                            error=str(consent_err),
-                        )
-                        continue
-
-                    withdrawn = bool(consent_status.get('withdrawn', False))
-                    has_consent = bool(consent_status.get('has_consent', False))
-                    has_record = consent_status.get('granted_at') is not None or withdrawn
-
-                    # Block on explicit withdrawal always; on absent record only
-                    # in strict mode.
-                    should_block = withdrawn or (strict and not has_consent)
-                    if not has_record and not strict:
-                        should_block = False
-
-                    if should_block:
-                        audit_service.log_event(
-                            'FEATURE_ACCESS_DENIED',
-                            user_id,
-                            {
-                                'feature': f.__name__,
-                                'missing_consent': consent_type,
-                                'withdrawn': withdrawn,
-                                'endpoint': request.endpoint
-                            }
-                        )
-                        return jsonify({
-                            'error': 'Consent required',
-                            'message': f'Access to this feature requires {consent_type} consent',
-                            'consent_type': consent_type,
-                            'description': self.required_consents[consent_type]['description']
-                        }), 403
+                problem = self.consent_problem(user_id, consent_types)
+                if problem and (strict or problem[0] == 'CONSENT_WITHDRAWN'):
+                    code, consent_type = problem
+                    audit_service.log_event(
+                        'FEATURE_ACCESS_DENIED',
+                        user_id,
+                        {
+                            'feature': f.__name__,
+                            'missing_consent': consent_type,
+                            'withdrawn': code == 'CONSENT_WITHDRAWN',
+                            'endpoint': request.endpoint
+                        }
+                    )
+                    return jsonify({
+                        'success': False,
+                        'error': code,
+                        'message': f'Access to this feature requires {consent_type} consent',
+                        'consent_type': consent_type,
+                    }), 403
 
                 return f(*args, **kwargs)
             return wrapper

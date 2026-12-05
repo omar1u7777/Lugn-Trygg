@@ -426,7 +426,9 @@
     "crisisMind": "💙 Mind: 90101 (døgnet rundt)",
     "crisisDisclaimer": "Lugn & Trygg erstatter ikke profesjonell omsorg. Søk hjelp hvis du føler deg dårlig.",
     "voicePremium": "Tale er en Premium-funksjon",
-    "voicePremiumAction": "Tale er en Premium-funksjon — oppgrader"
+    "voicePremiumAction": "Tale er en Premium-funksjon — oppgrader",
+    "consentRequired": "AI-chatten krever ditt samtykke til AI-analyse.",
+    "changeConsent": "Endre samtykke"
   },
   "subscription": {
     "title": "Oppgrader til Premium",
@@ -497,10 +499,16 @@
       "Rett til å motsette deg behandling"
     ],
     "consentTitle": "Samtykke til behandling",
+    "termsOfService": "Brukervilkår",
+    "termsOfServiceDesc": "Jeg har lest og godtar brukervilkårene.",
+    "privacyPolicy": "Personvernerklæring",
+    "privacyPolicyDesc": "Jeg har lest personvernerklæringen og vet hvordan opplysningene mine behandles.",
     "dataProcessing": "Nødvendig databehandling",
     "dataProcessingDesc": "Behandling av humørloggene og velværedataene dine for å tilby appens kjernefunksjoner.",
     "aiAnalysis": "AI-analyse",
     "aiAnalysisDesc": "Bruk av AI for å gi personlige innsikt og anbefalinger basert på dataene dine.",
+    "voiceProcessing": "Stemmeanalyse",
+    "voiceProcessingDesc": "At stemmeopptakene dine skrives ut og analyseres for følelser. Opptakene lagres privat og deles ikke.",
     "storage": "Datalagring",
     "storageDesc": "Lagring av dataene dine i sikre skytjenester for å sikre tilgang og sikkerhetskopiering.",
     "marketing": "Markedsføring",
@@ -508,7 +516,7 @@
     "requiredNote": "* Nødvendig for å bruke appen. Du kan endre preferansene dine når som helst i innstillingene.",
     "acceptAndContinue": "Godta og fortsett",
     "saving": "Lagrer...",
-    "cancel": "Avbryt",
+    "cancel": "Avbryt og logg ut",
     "requiredConsentError": "Du må godta nødvendig databehandling og lagring for å bruke appen.",
     "saveError": "Kunne ikke lagre samtykke. Prøv igjen."
   },

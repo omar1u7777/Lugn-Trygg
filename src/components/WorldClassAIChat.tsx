@@ -300,7 +300,7 @@ const nextMessageId = (prefix: 'ai' | 'err' | 'user'): string =>
 const WorldClassAIChat: React.FC<WorldClassAIChatProps> = ({ onClose }) => {
   const { t, i18n } = useTranslation();
   const { announceToScreenReader } = useAccessibility();
-  const { user } = useAuth();
+  const { user, openConsentModal } = useAuth();
   const { canSendMessage, incrementChatMessage, getRemainingMessages, plan, isPremium, isTrial } = useSubscription();
   // A trial includes voice; checking premium alone showed it a PRO lock.
   const hasFullAccess = isPremium || isTrial;
@@ -329,8 +329,13 @@ const WorldClassAIChat: React.FC<WorldClassAIChatProps> = ({ onClose }) => {
       announceToScreenReader(t('aiChat.newResponse'), 'polite');
     },
     onError: (error) => {
-      logger.error('Streaming error:', error);
       clearStreamingMessage();
+      const { code } = error as Error & { code?: string };
+      if (code === 'CONSENT_REQUIRED' || code === 'CONSENT_WITHDRAWN') {
+        setConsentNotice(t('aiChat.consentRequired', 'AI-chatten kräver ditt samtycke till AI-analys.'));
+        return;
+      }
+      logger.error('Streaming error:', error);
       setMessages(prev => [...prev, {
         id: nextMessageId('err'),
         role: 'assistant',
@@ -393,6 +398,7 @@ const WorldClassAIChat: React.FC<WorldClassAIChatProps> = ({ onClose }) => {
   const [isTyping, setIsTyping] = useState(false);
   const [loading, setLoading] = useState(true);
   const [limitError, setLimitError] = useState<string | null>(null);
+  const [consentNotice, setConsentNotice] = useState<string | null>(null);
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const isMountedRef = useRef(true);
@@ -787,6 +793,22 @@ const WorldClassAIChat: React.FC<WorldClassAIChatProps> = ({ onClose }) => {
 
         {/* Input Area */}
         <div className="relative z-20 p-3 sm:p-4 md:p-6 bg-white/60 dark:bg-slate-900/60 backdrop-blur-xl border-t border-white/20 dark:border-white/5">
+          {consentNotice && (
+            <div className="absolute -top-12 sm:-top-14 left-0 w-full px-4 sm:px-6 flex justify-center animate-fade-in-up">
+              <div role="status" className="flex items-center gap-2 bg-amber-100 text-amber-800 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-xs sm:text-sm font-medium shadow-xs">
+                <span>{consentNotice}</span>
+                {openConsentModal && (
+                  <button
+                    type="button"
+                    onClick={() => { setConsentNotice(null); openConsentModal(); }}
+                    className="min-h-[44px] px-2 underline font-semibold"
+                  >
+                    {t('aiChat.changeConsent', 'Ändra samtycke')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {limitError && (
             <div className="absolute -top-10 sm:-top-12 left-0 w-full px-4 sm:px-6 flex justify-center animate-fade-in-up">
               <div className="bg-rose-100 text-rose-700 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[10px] sm:text-sm font-medium shadow-xs">

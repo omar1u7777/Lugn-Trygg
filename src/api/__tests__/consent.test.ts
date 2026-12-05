@@ -4,7 +4,8 @@
  */
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 
-vi.mock('../client', () => ({
+vi.mock('../client', async (importOriginal) => ({
+  unwrapApiResponse: (await importOriginal<typeof import('../client')>()).unwrapApiResponse,
   api: {
     get: vi.fn(),
     post: vi.fn(),
@@ -12,7 +13,8 @@ vi.mock('../client', () => ({
   },
 }));
 
-vi.mock('../constants', () => ({
+vi.mock('../constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../constants')>()),
   API_ENDPOINTS: {
     CONSENT: {
       BASE: '/api/v1/consent',
@@ -58,6 +60,13 @@ describe('grantBulkConsents', () => {
 
 describe('getUserConsents', () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it('unwraps the {success, data} envelope the backend answers with', async () => {
+    const consents = { ai_processing: { required: true, status: { has_consent: false, granted_at: null } } };
+    mockApi.get.mockResolvedValueOnce({ data: { success: true, data: consents, message: 'Samtycken hämtade' } });
+
+    expect(await getUserConsents()).toEqual(consents);
+  });
 
   it('returns user consents', async () => {
     const data = { consents: [{ type: 'data_processing', granted: true }] };
@@ -171,6 +180,12 @@ describe('mapFrontendConsentsToBackend', () => {
     expect(result.marketing_consent).toBe(false);
     expect(result.terms_of_service).toBe(true);
     expect(result.privacy_policy).toBe(true);
+  });
+
+  it('sends the voice processing answer', () => {
+    const base = { dataProcessing: true, aiAnalysis: true, storage: true, marketing: false, termsOfService: true, privacyPolicy: true };
+    expect(mapFrontendConsentsToBackend({ ...base, voiceProcessing: true }).voice_processing_consent).toBe(true);
+    expect(mapFrontendConsentsToBackend({ ...base, voiceProcessing: false }).voice_processing_consent).toBe(false);
   });
 
   it('uses storage value for data_processing_consent when dataProcessing is false', () => {

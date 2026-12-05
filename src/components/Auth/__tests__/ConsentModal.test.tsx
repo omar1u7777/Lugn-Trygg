@@ -58,10 +58,10 @@ vi.mock('../../ui/tailwind/Feedback', () => ({
 // ─── Component import ─────────────────────────────────────────────────────────
 import ConsentModal from '../ConsentModal';
 
-const renderModal = (isOpen = true, onClose = vi.fn()) => {
+const renderModal = (isOpen = true, onClose = vi.fn(), onCancel = vi.fn()) => {
   return render(
     <MemoryRouter>
-      <ConsentModal isOpen={isOpen} onClose={onClose} />
+      <ConsentModal isOpen={isOpen} onClose={onClose} onCancel={onCancel} />
     </MemoryRouter>
   );
 };
@@ -169,7 +169,10 @@ describe('ConsentModal', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('uses backend error message from axios-style response errors', async () => {
+  // It showed the server's or the client's own sentence ("CSRF token
+  // unavailable. Request blocked for security."), in English. The dialog now
+  // says in Swedish that the consent was not saved, whatever went wrong.
+  it('shows its own Swedish text, never the error message it got', async () => {
     grantBulkConsentsMock.mockRejectedValueOnce({
       response: { data: { error: 'Backend denied consent' } },
     });
@@ -187,8 +190,9 @@ describe('ConsentModal', () => {
     fireEvent.click(submitBtn!);
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Backend denied consent');
+      expect(screen.getByRole('alert')).toHaveTextContent('consent.saveError');
     });
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Backend denied consent');
   });
 
   it('falls back to translated save error for unknown non-error values', async () => {
@@ -211,9 +215,24 @@ describe('ConsentModal', () => {
     });
   });
 
-  it('navigates home when cancel is clicked', () => {
-    renderModal();
+  // Cancel used to navigate to "/" and leave the dialog open on top of the
+  // app. Declining the consents the app needs means signing out.
+  it('signs out when cancel is clicked', () => {
+    const onCancel = vi.fn();
+    renderModal(true, vi.fn(), onCancel);
     fireEvent.click(screen.getByText('consent.cancel'));
-    expect(navigateMock).toHaveBeenCalledWith('/');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  // The backend has a voice_processing consent; the dialog never asked for it.
+  it('asks for voice processing as an optional consent and sends the answer', async () => {
+    renderModal();
+    expect(screen.getByText('consent.voiceProcessing')).toBeInTheDocument();
+    const boxes = screen.getAllByRole('checkbox');
+    boxes.forEach((box) => fireEvent.click(box));
+    fireEvent.click(screen.getByText('consent.acceptAndContinue'));
+    await waitFor(() => expect(mapFrontendConsentsMock).toHaveBeenCalledWith(
+      expect.objectContaining({ voiceProcessing: true }),
+    ));
   });
 });

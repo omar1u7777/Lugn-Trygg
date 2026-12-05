@@ -347,14 +347,15 @@ def log_mood() -> Response | tuple[Response, int]:
             except Exception as dedup_err:
                 logger.warning(f"Dedup check failed (non-blocking): {dedup_err}")
 
-        # A recording is transcribed, analysed and stored. Someone who has
-        # withdrawn consent for voice or AI processing gets none of that.
+        # A recording is transcribed, analysed and stored. Without consent to
+        # voice and AI processing (never given or withdrawn) none of that runs.
         if audio_file:
-            withdrawn = consent_service.withdrawn_consents(user_id, ['voice_processing', 'ai_processing'])
-            if withdrawn:
+            problem = consent_service.consent_problem(user_id, ['voice_processing', 'ai_processing'])
+            if problem:
+                code, consent_type = problem
                 return APIResponse.error(
-                    'Voice logging requires consent that has been withdrawn',
-                    'CONSENT_WITHDRAWN', 403, {'withdrawn': withdrawn},
+                    f'Voice logging requires {consent_type} consent',
+                    code, 403, {'consent_type': consent_type},
                 )
 
         plan_context = SubscriptionService.get_plan_context(user_data, user_id=user_id)
