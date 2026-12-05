@@ -241,7 +241,9 @@ class CrisisEscalationService:
             #    delivery counts, not blanket channel claims
             if alert.risk_level in ['high', 'critical'] and user_data.get('emergency_contacts'):
                 try:
-                    contact_result = await self._notify_emergency_contacts(alert, user_data['emergency_contacts'])
+                    contact_result = await self._notify_emergency_contacts(
+                        alert, user_data['emergency_contacts'], user_name=user_data.get('name'),
+                    )
                     if contact_result.get('sms_delivered', 0) > 0:
                         channels_used.append(EscalationChannel.SMS)
                     if contact_result.get('email_delivered', 0) > 0:
@@ -405,7 +407,8 @@ class CrisisEscalationService:
             logger.error("❌ Twilio SMS failed: %s", type(e).__name__)
             raise
 
-    async def _notify_emergency_contacts(self, alert: CrisisAlert, contacts: list[dict]) -> dict:
+    async def _notify_emergency_contacts(self, alert: CrisisAlert, contacts: list[dict],
+                                         user_name: str | None = None) -> dict:
         """Notify emergency contacts via SMS and email.
 
         Returns per-channel delivery accounting:
@@ -413,8 +416,14 @@ class CrisisEscalationService:
         so the caller can record exactly what was confirmed instead of
         blanket-claiming both channels.
         """
-        user_name = "Användaren"  # Privacy - don't reveal full name
+        # The owner chose to have these contacts told, so the message says who
+        # it is about; without a name it says how the contact is connected.
+        user_name = ' '.join(str(user_name or '').split()) or 'En person som har dig som nödkontakt'
         result: dict = {'sms_delivered': 0, 'email_delivered': 0, 'errors': []}
+
+        # Only the contacts their owner turned `notify` on for
+        # (utils/emergency_contacts.py); off unless chosen.
+        contacts = [contact for contact in contacts if contact.get('notify') is True]
 
         # Contacts are third parties who never agreed to appear in our logs:
         # they are referred to by position only, never by name or number.

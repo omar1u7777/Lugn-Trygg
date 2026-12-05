@@ -2636,5 +2636,29 @@
       "title": "Värvarhjälte",
       "description": "Bjud in 5 vänner"
     }
+  },
+  "emergencyContacts": {
+    "title": "Nödkontakter",
+    "intro": "Personer du vill kunna nå snabbt när det är svårt. De visas med en ringknapp på sidan Hjälp och stöd.",
+    "notifyIntro": "Om du slår på sms för en kontakt får den ett meddelande med ditt namn om appen upptäcker en akut kris. Det är avslaget tills du väljer det.",
+    "loading": "Hämtar nödkontakter…",
+    "loadError": "Nödkontakterna kunde inte hämtas. Försök igen senare.",
+    "name": "Namn",
+    "phone": "Telefonnummer",
+    "relation": "Relation (valfritt)",
+    "thisContact": "kontakten",
+    "notify": "Skicka sms till {{name}} om appen upptäcker en akut kris",
+    "remove": "Ta bort {{name}}",
+    "add": "Lägg till kontakt",
+    "save": "Spara nödkontakter",
+    "saved": "Nödkontakterna är sparade.",
+    "saveError": "Nödkontakterna kunde inte sparas. Försök igen.",
+    "nameError": "Skriv ett namn på högst 60 tecken.",
+    "phoneError": "Ange ett giltigt telefonnummer, till exempel 070-123 45 67.",
+    "relationError": "Högst 40 tecken.",
+    "mine": "Dina nödkontakter",
+    "none": "Du har inga nödkontakter än.",
+    "addLink": "Lägg till nödkontakter",
+    "call": "Ring {{name}}"
   }
 }

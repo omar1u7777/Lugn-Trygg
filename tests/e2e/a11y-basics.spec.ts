@@ -13,7 +13,7 @@ import { signInWithMockApi } from './support/mockApp';
 const PAGES = [
   '/dashboard', '/mood-basic', '/mood-list', '/analys', '/analys?flik=humor', '/ai-chat/insights', '/mood/assessment',
   '/analys?flik=prognos', '/badges', '/rewards', '/sounds', '/subscribe', '/journal', '/wellness',
-  '/analys?flik=vecka', '/social', '/profile?tab=privacy', '/recommendations', '/integrations',
+  '/analys?flik=vecka', '/social', '/profile?tab=privacy', '/profile?tab=account', '/recommendations', '/integrations',
 ];
 
 const unnamedControls = (page: Page) =>

@@ -260,8 +260,8 @@ class TestEmergencyContactAccounting:
     @pytest.mark.asyncio
     async def test_counts_one_delivery_per_contact(self, sms_service):
         contacts = [
-            {'name': 'Anna', 'phone': '+46700000001'},
-            {'name': 'Bo', 'phone': '+46700000002'},
+            {'name': 'Anna', 'phone': '+46700000001', 'notify': True},
+            {'name': 'Bo', 'phone': '+46700000002', 'notify': True},
         ]
 
         result = await sms_service._notify_emergency_contacts(make_alert(), contacts)
@@ -276,8 +276,8 @@ class TestEmergencyContactAccounting:
             side_effect=[RuntimeError('invalid number'), None]
         )
         contacts = [
-            {'name': 'Anna', 'phone': 'not-a-number'},
-            {'name': 'Bo', 'phone': '+46700000002'},
+            {'name': 'Anna', 'phone': 'not-a-number', 'notify': True},
+            {'name': 'Bo', 'phone': '+46700000002', 'notify': True},
         ]
 
         result = await sms_service._notify_emergency_contacts(make_alert(), contacts)
@@ -309,22 +309,24 @@ class TestEmergencyContactAccounting:
         assert result == {'sms_delivered': 0, 'email_delivered': 0, 'errors': []}
 
     @pytest.mark.asyncio
-    async def test_the_message_does_not_reveal_who_the_user_is(self, sms_service):
-        # An emergency contact is not automatically entitled to know that this
-        # specific named person is in crisis; the app says "Användaren".
+    async def test_the_message_names_the_person_not_their_account(self, sms_service):
+        # It said "Användaren", so the contact could not tell who needed them.
+        # The owner chose to have this contact told; the message now uses the
+        # name they gave, and still never their account id.
         await sms_service._notify_emergency_contacts(
             make_alert(user_id='someone-identifiable'),
-            [{'name': 'Anna', 'phone': '+46700000001'}],
+            [{'name': 'Anna', 'phone': '+46700000001', 'notify': True}],
+            user_name='Sara',
         )
 
         body = sms_service._twilio_create_message.call_args.kwargs['body']
         assert 'someone-identifiable' not in body
-        assert 'Användaren' in body
+        assert 'Sara' in body
 
     @pytest.mark.asyncio
     async def test_critical_tells_the_contact_to_call_112(self, sms_service):
         await sms_service._notify_emergency_contacts(
-            make_alert('critical'), [{'name': 'Anna', 'phone': '+46700000001'}]
+            make_alert('critical'), [{'name': 'Anna', 'phone': '+46700000001', 'notify': True}]
         )
 
         body = sms_service._twilio_create_message.call_args.kwargs['body']
@@ -334,7 +336,7 @@ class TestEmergencyContactAccounting:
     @pytest.mark.asyncio
     async def test_high_is_urgent_without_being_an_emergency_call(self, sms_service):
         await sms_service._notify_emergency_contacts(
-            make_alert('high'), [{'name': 'Anna', 'phone': '+46700000001'}]
+            make_alert('high'), [{'name': 'Anna', 'phone': '+46700000001', 'notify': True}]
         )
 
         body = sms_service._twilio_create_message.call_args.kwargs['body']
@@ -346,7 +348,7 @@ class TestEmergencyContactAccounting:
         service.twilio_client = None
 
         result = await service._notify_emergency_contacts(
-            make_alert(), [{'name': 'Anna', 'phone': '+46700000001'}]
+            make_alert(), [{'name': 'Anna', 'phone': '+46700000001', 'notify': True}]
         )
 
         assert result['sms_delivered'] == 0

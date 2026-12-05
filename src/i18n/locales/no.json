@@ -2636,5 +2636,29 @@
       "title": "Vervehelt",
       "description": "Inviter 5 venner"
     }
+  },
+  "emergencyContacts": {
+    "title": "Nødkontakter",
+    "intro": "Personer du vil kunne nå raskt når det er vanskelig. De vises med en ringeknapp på siden Hjelp og støtte.",
+    "notifyIntro": "Hvis du slår på sms for en kontakt, får den en melding med navnet ditt hvis appen oppdager en akutt krise. Det er av til du velger det.",
+    "loading": "Henter nødkontakter…",
+    "loadError": "Nødkontaktene kunne ikke hentes. Prøv igjen senere.",
+    "name": "Navn",
+    "phone": "Telefonnummer",
+    "relation": "Relasjon (valgfritt)",
+    "thisContact": "kontakten",
+    "notify": "Send sms til {{name}} hvis appen oppdager en akutt krise",
+    "remove": "Fjern {{name}}",
+    "add": "Legg til kontakt",
+    "save": "Lagre nødkontakter",
+    "saved": "Nødkontaktene er lagret.",
+    "saveError": "Nødkontaktene kunne ikke lagres. Prøv igjen.",
+    "nameError": "Skriv et navn på maks 60 tegn.",
+    "phoneError": "Oppgi et gyldig telefonnummer, for eksempel 070-123 45 67.",
+    "relationError": "Maks 40 tegn.",
+    "mine": "Dine nødkontakter",
+    "none": "Du har ingen nødkontakter ennå.",
+    "addLink": "Legg til nødkontakter",
+    "call": "Ring {{name}}"
   }
 }

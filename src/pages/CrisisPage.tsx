@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import MyEmergencyContacts from '../features/emergency/MyEmergencyContacts';
 import {
   PhoneIcon,
   ChatBubbleLeftRightIcon,
@@ -195,6 +196,9 @@ const CrisisPage: React.FC = () => {
             );
           })}
         </div>
+
+        {/* The signed-in person's own contacts, after the national lines. */}
+        <MyEmergencyContacts />
 
         {/* Additional Resources */}
         <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-6">

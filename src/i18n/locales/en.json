@@ -2636,5 +2636,29 @@
       "title": "Referral Hero",
       "description": "Invite 5 friends"
     }
+  },
+  "emergencyContacts": {
+    "title": "Emergency contacts",
+    "intro": "People you want to reach quickly when things are hard. They appear with a call button on the Help and support page.",
+    "notifyIntro": "If you turn on texts for a contact, they get a message with your name if the app detects an acute crisis. It stays off until you choose it.",
+    "loading": "Loading emergency contacts…",
+    "loadError": "Your emergency contacts could not be loaded. Try again later.",
+    "name": "Name",
+    "phone": "Phone number",
+    "relation": "Relation (optional)",
+    "thisContact": "this contact",
+    "notify": "Text {{name}} if the app detects an acute crisis",
+    "remove": "Remove {{name}}",
+    "add": "Add contact",
+    "save": "Save emergency contacts",
+    "saved": "Your emergency contacts are saved.",
+    "saveError": "Your emergency contacts could not be saved. Try again.",
+    "nameError": "Enter a name of at most 60 characters.",
+    "phoneError": "Enter a valid phone number, for example 070-123 45 67.",
+    "relationError": "At most 40 characters.",
+    "mine": "Your emergency contacts",
+    "none": "You have no emergency contacts yet.",
+    "addLink": "Add emergency contacts",
+    "call": "Call {{name}}"
   }
 }

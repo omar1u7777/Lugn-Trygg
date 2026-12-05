@@ -20,9 +20,13 @@ import { I18nextProvider } from 'react-i18next';
 
 import i18n from '../../i18n';
 import CrisisPage from '../CrisisPage';
+import { AuthContext } from '../../contexts/AuthContext';
+import type { AuthContextProps } from '../../types/index';
 import { CRISIS_NUMBERS, CRISIS_RESOURCES, CRISIS_TEL } from '../../config/crisisResources';
 
-vi.mock('../../utils/logger', () => ({ logger: { error: vi.fn(), debug: vi.fn() } }));
+vi.mock('../../utils/logger', () => ({ logger: { error: vi.fn(), debug: vi.fn(), warn: vi.fn() } }));
+const { getContactsMock } = vi.hoisted(() => ({ getContactsMock: vi.fn() }));
+vi.mock('../../api/emergencyContacts', () => ({ getEmergencyContacts: getContactsMock }));
 
 const renderPage = () =>
   render(
@@ -149,5 +153,36 @@ describe('CrisisPage numbers', () => {
     expect(container.textContent).toMatch(/Ring 112 vid omedelbart livshotande situation/);
     const targets = [...container.querySelectorAll('a[href^="tel:"]')].map((a) => a.getAttribute('href'));
     for (const tel of ['tel:112', 'tel:90101', 'tel:1177']) expect(targets).toContain(tel);
+  });
+});
+
+
+// The page had no place for the person's own contacts; a signed-in user now
+// sees theirs with a call button, after the national lines.
+describe('your own emergency contacts', () => {
+  it('are listed for a signed-in user, after the crisis lines', async () => {
+    getContactsMock.mockResolvedValue([{ id: 'c1', name: 'Anna', phone: '+46701234567', relation: '', notify: false }]);
+    render(
+      <I18nextProvider i18n={i18n}>
+        <AuthContext.Provider value={{ user: { user_id: 'u1', email: 'a@example.test' } } as unknown as AuthContextProps}>
+          <MemoryRouter>
+            <CrisisPage />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </I18nextProvider>,
+    );
+
+    const call = await screen.findByRole('link', { name: 'Ring Anna' });
+    expect(call).toHaveAttribute('href', 'tel:+46701234567');
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    const emergency = links.indexOf(CRISIS_TEL.emergency);
+    expect(emergency).toBeGreaterThanOrEqual(0);
+    expect(emergency).toBeLessThan(links.indexOf('tel:+46701234567'));
+  });
+
+  it('are not asked for when nobody is signed in', () => {
+    getContactsMock.mockClear();
+    renderPage();
+    expect(getContactsMock).not.toHaveBeenCalled();
   });
 });

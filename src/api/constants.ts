@@ -127,6 +127,8 @@ export const API_ENDPOINTS = {
     GRATITUDE: '/api/v1/users/gratitude',
     /** GET/POST exercise, meditation and article counters */
     ACTIVITY_PROGRESS: '/api/v1/users/activity-progress',
+    /** GET/PUT the person's own emergency contacts */
+    EMERGENCY_CONTACTS: '/api/v1/users/emergency-contacts',
   } as const,
 
   /** Journal endpoints - Mental health journaling */
