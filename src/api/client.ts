@@ -3,7 +3,7 @@ import { getBackendUrl } from "../config/env";
 import { tokenStorage, purgeUserScopedStorage } from "../utils/secureStorage";
 import { logger } from "../utils/logger";
 import { markReported } from "../utils/reportedErrors";
-import { API_ENDPOINTS } from "./constants";
+import { API_ENDPOINTS, ERROR_MESSAGES } from "./constants";
 import { getCsrfToken as getSharedCsrfToken, clearCsrfToken, registerCsrfFetcher } from "./csrf";
 import { ApiError } from "./errors";
 
@@ -96,8 +96,11 @@ const isCredentialRejection = (error: AxiosError): boolean =>
 
 // Error messages (keeping Swedish as per original)
 const RATE_LIMIT_MESSAGE = (retryAfter: number) => `För många förfrågningar. Försök igen om ${retryAfter} sekunder.`;
-const OFFLINE_MESSAGE = "Nätverksfel. Förfrågan sparad för senare synkronisering.";
-const NETWORK_ERROR_MESSAGE = "Nätverksfel. Förfrågan sparad för senare synkronisering.";
+// Said when a request fails with no connection. It used to say the request was
+// "saved for later synchronisation" and put the body in localStorage, but
+// nothing ever sent that queue: the write was lost and the person told it was
+// safe, with their note left in the browser in clear text.
+const OFFLINE_MESSAGE = ERROR_MESSAGES.OFFLINE;
 
 // Type definitions for better type safety
 export interface ApiConfig extends AxiosRequestConfig {
@@ -110,7 +113,7 @@ export interface ApiConfig extends AxiosRequestConfig {
    * Retrying after that point would submit the same write twice: once from
    * the retry that happens to reconnect, and once more when the queue replays.
    */
-  _offlineQueued?: boolean;
+  _failedOffline?: boolean;
 }
 
 /**
@@ -210,7 +213,6 @@ const subscribeTokenRefresh = (cb: (token: string | null) => void) => {
 // not callable, so ReturnType's constraint was violated — the annotation never
 // described what the variables actually hold.
 let analyticsModule: typeof import('../services/analytics.lazy') | null = null;
-let offlineStorageModule: typeof import('../services/offlineStorage') | null = null;
 
 // Helper functions for analytics
 const getAnalytics = async () => {
@@ -218,13 +220,6 @@ const getAnalytics = async () => {
     analyticsModule = await import('../services/analytics.lazy');
   }
   return analyticsModule.analytics;
-};
-
-const getOfflineStorage = async () => {
-  if (!offlineStorageModule) {
-    offlineStorageModule = await import('../services/offlineStorage');
-  }
-  return offlineStorageModule;
 };
 
 // Register the CSRF fetcher so the shared csrf.ts module can fetch tokens via the api instance
@@ -253,50 +248,6 @@ const trackApiCall = async (
     analytics.business.apiCall(url, method, duration, status, extraData);
   } catch (error) {
     logger.warn('Failed to track API call:', { error: String(error) });
-  }
-};
-
-/** Coerce an axios request body into the plain object the offline queue stores. */
-const normalizeQueuedBody = (data: unknown): Record<string, unknown> => {
-  if (data && typeof data === 'object' && !Array.isArray(data)) {
-    // FormData/Blob cannot be JSON-persisted; queueing them would replay an
-    // empty body, which is worse than declining to queue the payload.
-    if (data instanceof FormData || data instanceof Blob) {
-      return {};
-    }
-    return data as Record<string, unknown>;
-  }
-
-  if (typeof data === 'string') {
-    try {
-      const parsed: unknown = JSON.parse(data);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      // Not JSON — fall through.
-    }
-  }
-
-  return {};
-};
-
-// Helper function to handle offline queuing
-const queueOfflineRequest = async (
-  method: 'POST' | 'PUT' | 'DELETE',
-  url: string,
-  data: unknown
-) => {
-  try {
-    const { queueRequest } = await getOfflineStorage();
-    // The queue stores a JSON object. An axios request body reaches here as
-    // whatever the caller passed — often already a JSON string, sometimes
-    // FormData. Normalize so a string body round-trips as its parsed object
-    // instead of being persisted as an unusable scalar and replayed wrong.
-    queueRequest(method, url, normalizeQueuedBody(data));
-    logger.info('Request queued for offline sync');
-  } catch (error) {
-    logger.error('Failed to queue request:', error);
   }
 };
 
@@ -338,14 +289,9 @@ const handleRateLimitError = async (error: AxiosError, originalRequest: ApiConfi
 const handleTimeoutError = async (error: AxiosError, originalRequest: ApiConfig): Promise<never> => {
   logger.warn("Request timeout - checking offline status");
   if (!navigator.onLine) {
-    originalRequest._offlineQueued = true;
-    await queueOfflineRequest(
-      (originalRequest.method?.toUpperCase() as 'POST' | 'PUT' | 'DELETE') || 'POST',
-      originalRequest.url || '',
-      originalRequest.data || {}
-    );
+    originalRequest._failedOffline = true;
     throw new ApiError(OFFLINE_MESSAGE, {
-      code: 'OFFLINE_QUEUED',
+      code: 'OFFLINE',
       url: originalRequest.url,
       method: originalRequest.method,
       cause: error,
@@ -356,14 +302,9 @@ const handleTimeoutError = async (error: AxiosError, originalRequest: ApiConfig)
 
 const handleNetworkError = async (error: AxiosError, originalRequest: ApiConfig): Promise<never> => {
   if (!navigator.onLine && originalRequest) {
-    originalRequest._offlineQueued = true;
-    await queueOfflineRequest(
-      (originalRequest.method?.toUpperCase() as 'POST' | 'PUT' | 'DELETE') || 'POST',
-      originalRequest.url || '',
-      originalRequest.data || {}
-    );
-    throw new ApiError(NETWORK_ERROR_MESSAGE, {
-      code: 'OFFLINE_QUEUED',
+    originalRequest._failedOffline = true;
+    throw new ApiError(OFFLINE_MESSAGE, {
+      code: 'OFFLINE',
       url: originalRequest.url,
       method: originalRequest.method,
       cause: error,
@@ -550,11 +491,9 @@ const shouldRetry = (error: AxiosError): boolean => {
   if (!status || ![408, 502, 503, 504].includes(status)) {
     return false;
   }
-  // A request already persisted to the offline queue must not also be
-  // retried: if a retry happens to reconnect and succeed, the queued copy
-  // still replays on the next sync and the write lands twice (a duplicate
-  // mood entry, a duplicate journal save).
-  return !(error.config as ApiConfig | undefined)?._offlineQueued;
+  // A request that failed because there is no connection is not retried:
+  // the person is told at once that it was not saved.
+  return !(error.config as ApiConfig | undefined)?._failedOffline;
 };
 
 const delay = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));

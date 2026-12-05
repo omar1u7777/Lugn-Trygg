@@ -536,8 +536,9 @@ class TestAdvancedAnalytics:
     @patch("src.routes.chatbot_routes.FRAMEWORK_AVAILABLE", True)
     @patch("src.routes.chatbot_routes.db")
     def test_framework_analysis_error(self, mock_db, client):
-        mock_db.collection.side_effect = Exception("db fail")
-        resp = client.get(f"{BASE}/analysis/framework")
+        with patch("src.routes.chatbot_routes._premium_required", return_value=None):
+            mock_db.collection.side_effect = Exception("db fail")
+            resp = client.get(f"{BASE}/analysis/framework")
         assert resp.status_code == 500
 
     def test_progress_analysis_unavailable(self, client):
@@ -597,8 +598,9 @@ class TestAdvancedAnalytics:
     @patch("src.routes.chatbot_routes.PROGRESS_AVAILABLE", True)
     @patch("src.routes.chatbot_routes.db")
     def test_progress_analysis_error(self, mock_db, client):
-        mock_db.collection.side_effect = Exception("db fail")
-        resp = client.get(f"{BASE}/analysis/progress")
+        with patch("src.routes.chatbot_routes._premium_required", return_value=None):
+            mock_db.collection.side_effect = Exception("db fail")
+            resp = client.get(f"{BASE}/analysis/progress")
         assert resp.status_code == 500
 
     def test_quality_metrics_unavailable(self, client):

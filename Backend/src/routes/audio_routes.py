@@ -99,7 +99,7 @@ AUDIO_LIBRARY = {
     },
     'ambient': {
         'id': 'ambient',
-        'name': 'Ambient',
+        'name': 'Ljudlandskap',
         'name_en': 'Ambient',
         'icon': '🌌',
         'description': 'Eteriska ljudlandskap för djup avslappning',

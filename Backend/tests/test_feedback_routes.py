@@ -15,7 +15,8 @@ import pytest
 BASE = "/api/v1/feedback"
 
 # Must be 20-128 alphanumeric chars to satisfy USER_ID_PATTERN
-VALID_USER_ID = "a" * 20
+# The signed-in user in these tests: feedback is filed as the token's user.
+VALID_USER_ID = "testuser1234567890ab"
 
 
 # ---------------------------------------------------------------------------
@@ -184,25 +185,30 @@ class TestSubmitFeedback:
         stored = mock_feedback_ref.set.call_args[0][0]
         assert stored["bug_report"] == "App crashes on startup"
 
-    def test_submit_feedback_missing_user_id(self, client):
+    @patch("src.routes.feedback_routes.db")
+    def test_submit_feedback_without_user_id_is_filed_as_the_signed_in_user(self, mock_db, mock_email, client):
+        stored = MagicMock()
+        stored.id = "fb_me"
+        stored.get.return_value = _make_regular_user_mock()
+        mock_db.collection.return_value.document.return_value = stored
+
         resp = client.post(
             f"{BASE}/submit",
             json={"rating": 5, "message": "Great!"},
             content_type="application/json",
         )
-        assert resp.status_code == 400
-        body = resp.get_json()
-        assert body["success"] is False
-        assert "user_id" in body["message"].lower()
 
-    def test_submit_feedback_invalid_user_id_format(self, client):
-        """user_id shorter than 20 chars should be rejected."""
+        assert resp.status_code == 200
+        assert stored.set.call_args[0][0]["user_id"] == VALID_USER_ID
+
+    def test_submit_feedback_naming_another_user_is_refused(self, client):
+        """A user_id that is not the signed-in user's is refused."""
         resp = client.post(
             f"{BASE}/submit",
             json={"user_id": "short", "rating": 5, "message": "Hi"},
             content_type="application/json",
         )
-        assert resp.status_code == 400
+        assert resp.status_code == 403
         body = resp.get_json()
         assert body["success"] is False
 

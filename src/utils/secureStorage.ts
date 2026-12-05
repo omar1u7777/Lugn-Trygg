@@ -1,182 +1,62 @@
 /**
- * Secure Storage Utility for Sensitive Data
- * 
- * ⚠️ SECURITY FEATURES:
- * - Uses Web Crypto API for encryption
- * - Encrypts tokens before storing in localStorage
- * - Protects against XSS token theft
- * - Automatic key derivation from user session
- * 
- * NOTE: This is client-side encryption for defense-in-depth.
- * Best practice is httpOnly cookies, but this adds a layer of protection
- * when cookies are not feasible (e.g., mobile apps, CORS issues).
+ * Secure storage for what the app keeps between visits (the signed-in user).
+ *
+ * Values are encrypted with AES-GCM under this browser's own key
+ * (deviceKey.ts): generated here, non-extractable, kept in IndexedDB, never
+ * in the bundle. Where there is no such key (no Web Crypto or IndexedDB,
+ * private mode) values are kept in memory for the tab and nothing is written
+ * to localStorage.
+ *
+ * It used to encrypt with a key from the environment that was built into the public
+ * JavaScript and so protected nothing. Values written under that key cannot be
+ * decrypted now; they are removed and the user signs in once more.
  */
 
-import { getEncryptionKey } from '../config/env';
-import AES from 'crypto-js/aes';
-import Utf8 from 'crypto-js/enc-utf8';
 import { logger } from './logger';
 import { base64ToBytes, bytesToBase64 } from './base64';
+import { loadOrCreateDeviceKey } from './deviceKey';
 
+const PREFIX = 'secure_';
+const IV_BYTES = 12;
 
-// Cache for crypto key to avoid regenerating on every operation
-let cachedCryptoKey: CryptoKey | null = null;
-// Lazy – evaluated on first use so that module loading never throws
-let _fallbackSecret: string | null = null;
-const getFallbackSecret = (): string => {
-  if (!_fallbackSecret) {
-    _fallbackSecret = getEncryptionKey();
-  }
-  return _fallbackSecret;
+let keyPromise: Promise<CryptoKey | null> | null = null;
+const deviceKey = (): Promise<CryptoKey | null> => {
+  keyPromise ??= loadOrCreateDeviceKey().catch(() => null);
+  return keyPromise;
 };
-let hasLoggedFallbackWarning = false;
 
-/**
- * Derive a CryptoKey from the encryption key in environment
- */
-async function getCryptoKey(): Promise<CryptoKey> {
-  if (cachedCryptoKey) {
-    return cachedCryptoKey;
-  }
+/** Values for a tab with no device key; gone when the tab closes. */
+const memory = new Map<string, string>();
 
-  const encryptionKey = getEncryptionKey();
-  
-  // Convert string to ArrayBuffer (support both hex and plain text).
-  // Typed as Uint8Array<ArrayBuffer> rather than a bare Uint8Array: since
-  // TS 5.7 the bare form widens to ArrayBufferLike, which importKey's
-  // BufferSource parameter does not accept.
-  let keyData: Uint8Array<ArrayBuffer>;
-
-  // Check if it's a hex string (even length, only 0-9a-fA-F)
-  if (/^[0-9a-fA-F]+$/.test(encryptionKey) && encryptionKey.length % 2 === 0) {
-    // Parse as hex
-    const hexBytes = encryptionKey.match(/.{1,2}/g)?.map(byte => parseInt(byte, 16)) || [];
-    keyData = new Uint8Array(new ArrayBuffer(hexBytes.length));
-    keyData.set(hexBytes);
-  } else {
-    // Treat as plain text - hash it to get 256 bits
-    const encoder = new TextEncoder();
-    const data = encoder.encode(encryptionKey);
-    const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-    keyData = new Uint8Array(hashBuffer);
-  }
-
-  // Import key for AES-GCM encryption
-  cachedCryptoKey = await window.crypto.subtle.importKey(
-    'raw',
-    keyData,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    ['encrypt', 'decrypt']
+async function encrypt(key: CryptoKey, data: string): Promise<string> {
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const sealed = await globalThis.crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv }, key, new TextEncoder().encode(data),
   );
-
-  return cachedCryptoKey;
+  const combined = new Uint8Array(IV_BYTES + sealed.byteLength);
+  combined.set(iv, 0);
+  combined.set(new Uint8Array(sealed), IV_BYTES);
+  return bytesToBase64(combined);
 }
 
-/**
- * Encrypt data using AES-GCM
- */
-async function encrypt(data: string): Promise<string> {
-  try {
-    const key = await getCryptoKey();
-    const iv = window.crypto.getRandomValues(new Uint8Array(12));
-    const encodedData = new TextEncoder().encode(data);
-
-    const encryptedData = await window.crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      encodedData
-    );
-
-    // Combine IV + encrypted data and encode as base64
-    const combined = new Uint8Array(iv.length + encryptedData.byteLength);
-    combined.set(iv, 0);
-    combined.set(new Uint8Array(encryptedData), iv.length);
-
-    // Chunked: spreading the whole IV+ciphertext into String.fromCharCode
-    // throws RangeError once the stored value gets large.
-    return bytesToBase64(combined);
-  } catch (error) {
-    logger.error('❌ Encryption failed:', error);
-    throw new Error('Failed to encrypt data');
-  }
+async function decrypt(key: CryptoKey, payload: string): Promise<string> {
+  const combined = base64ToBytes(payload);
+  const opened = await globalThis.crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: combined.slice(0, IV_BYTES) }, key, combined.slice(IV_BYTES),
+  );
+  return new TextDecoder().decode(opened);
 }
-
-/**
- * Decrypt data using AES-GCM
- */
-async function decrypt(encryptedData: string): Promise<string> {
-  try {
-    const key = await getCryptoKey();
-    const combined = base64ToBytes(encryptedData);
-
-    // Extract IV (first 12 bytes) and encrypted data
-    const iv = combined.slice(0, 12);
-    const data = combined.slice(12);
-
-    const decryptedData = await window.crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv },
-      key,
-      data
-    );
-
-    return new TextDecoder().decode(decryptedData);
-  } catch (error) {
-    logger.error('❌ Decryption failed:', error);
-    throw new Error('Failed to decrypt data');
-  }
-}
-
-/**
- * Secure Storage API with encryption
- */
-function fallbackEncrypt(data: string): string {
-  try {
-    return AES.encrypt(data, getFallbackSecret()).toString();
-  } catch (error) {
-    logger.error('❌ Fallback encryption failed:', error);
-    throw new Error('Failed to encrypt fallback data');
-  }
-}
-
-function fallbackDecrypt(payload: string): string {
-  try {
-    const bytes = AES.decrypt(payload, getFallbackSecret());
-    const decrypted = bytes.toString(Utf8);
-    if (!decrypted) {
-      throw new Error('Empty fallback payload');
-    }
-    return decrypted;
-  } catch (error) {
-    logger.error('❌ Fallback decryption failed:', error);
-    throw new Error('Failed to decrypt fallback data');
-  }
-}
-
-type StoredValue =
-  | string
-  | {
-      __secure_method: 'fallback';
-      value: string;
-    };
 
 export const secureStorage = {
-/**
- * Store encrypted data in localStorage
- */
+  /** Encrypt and store a value (in memory when there is no device key). */
   async setItem(key: string, value: string): Promise<void> {
+    const cryptoKey = await deviceKey();
+    if (!cryptoKey) {
+      memory.set(key, value);
+      return;
+    }
     try {
-      if (!this.isAvailable()) {
-        const encryptedFallback = fallbackEncrypt(value);
-        localStorage.setItem(
-          `secure_${key}`,
-          JSON.stringify({ __secure_method: 'fallback', value: encryptedFallback })
-        );
-        return;
-      }
-
-      const encrypted = await encrypt(value);
-      localStorage.setItem(`secure_${key}`, encrypted);
+      localStorage.setItem(`${PREFIX}${key}`, await encrypt(cryptoKey, value));
     } catch (error) {
       logger.error(`❌ Failed to store ${key}:`, error);
       throw error;
@@ -184,70 +64,44 @@ export const secureStorage = {
   },
 
   /**
-   * Retrieve and decrypt data from localStorage
+   * The stored value, or null. Anything this browser's key cannot decrypt
+   * (written under the old bundled key, or planted) is removed.
    */
   async getItem(key: string): Promise<string | null> {
-    const stored = localStorage.getItem(`secure_${key}`);
+    const cryptoKey = await deviceKey();
+    if (!cryptoKey) {
+      return memory.get(key) ?? null;
+    }
+    const stored = localStorage.getItem(`${PREFIX}${key}`);
     if (!stored) {
       return null;
     }
-
     try {
-      const parsed: StoredValue = JSON.parse(stored);
-      if (
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        parsed.__secure_method === 'fallback' &&
-        typeof parsed.value === 'string'
-      ) {
-        return fallbackDecrypt(parsed.value);
-      }
+      return await decrypt(cryptoKey, stored);
     } catch {
-      // Not JSON, proceed with legacy handling
-    }
-
-    if (!this.isAvailable()) {
-      // Legacy fallback: data stored as plain text before CryptoJS support
-      return stored;
-    }
-
-    try {
-      return await decrypt(stored);
-    } catch (error) {
-      logger.error(`❌ Failed to retrieve ${key}:`, error);
-      // If decryption fails, remove the corrupted data
-      localStorage.removeItem(`secure_${key}`);
+      logger.warn(`Stored ${key} could not be decrypted with this browser's key; removing it`);
+      localStorage.removeItem(`${PREFIX}${key}`);
       return null;
     }
   },
 
-  /**
-   * Remove item from localStorage
-   */
   removeItem(key: string): void {
-    localStorage.removeItem(`secure_${key}`);
+    memory.delete(key);
+    localStorage.removeItem(`${PREFIX}${key}`);
   },
 
-  /**
-   * Clear all secure storage items
-   */
+  /** Remove every secure_ item, and the in-memory ones. */
   clear(): void {
-    // Only remove items with 'secure_' prefix
+    memory.clear();
     Object.keys(localStorage)
-      .filter(key => key.startsWith('secure_'))
+      .filter(key => key.startsWith(PREFIX))
       .forEach(key => localStorage.removeItem(key));
   },
 
-  /**
-   * Check if encryption is available
-   */
+  /** Whether this browser has what a device key needs. */
   isAvailable(): boolean {
-    return (
-      typeof window !== 'undefined' &&
-      typeof window.crypto !== 'undefined' &&
-      typeof window.crypto.subtle !== 'undefined'
-    );
-  }
+    return typeof indexedDB !== 'undefined' && typeof globalThis.crypto?.subtle !== 'undefined';
+  },
 };
 
 /**
@@ -351,14 +205,4 @@ if (typeof window !== 'undefined') {
   } catch {
     // localStorage may be unavailable in some test environments
   }
-}
-
-/**
- * Fallback to plain localStorage if Web Crypto is not available
- * (e.g., in tests or very old browsers)
- */
-if (typeof window !== 'undefined' && !secureStorage.isAvailable() && !hasLoggedFallbackWarning) {
-  hasLoggedFallbackWarning = true;
-  logger.warn('⚠️ Web Crypto API unavailable. Using CryptoJS fallback encryption.');
-  logger.warn('ℹ️ Tokens remain encrypted, but switch to a secure origin (https://localhost or HTTPS proxy) for hardware-backed crypto.');
 }

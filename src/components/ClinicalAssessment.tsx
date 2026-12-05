@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { CRISIS_NUMBERS, CRISIS_TEL } from '../config/crisisResources';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -121,7 +122,10 @@ export const ClinicalAssessment: React.FC = () => {
   const [compositeError, setCompositeError] = useState<string | null>(null);
 
   // Derive locale and question-text prefix from i18n language
-  const locale = i18n.language === 'sv' ? 'sv-SE' : i18n.language === 'no' ? 'nb-NO' : 'en-US';
+  // By prefix: the app runs as "sv-SE", and only the exact "sv" matched, so
+  // dates came out as "Nov 8, 2026, 12:49 AM".
+  const language = (i18n.language || 'sv').toLowerCase();
+  const locale = language.startsWith('sv') ? 'sv-SE' : language.startsWith('no') || language.startsWith('nb') ? 'nb-NO' : 'en-US';
   const crisisEmergency = t('clinicalAssessment.crisisContacts.emergency');
   const crisisLine = t('clinicalAssessment.crisisContacts.crisisLine');
   const questionPrefix = activeTab === 'phq9' ? 'clinicalAssessment.phq9Questions' : 'clinicalAssessment.gad7Questions';
@@ -415,7 +419,7 @@ export const ClinicalAssessment: React.FC = () => {
                       {entry.type === 'phq9' ? t('clinicalAssessment.historyType.phq9') : t('clinicalAssessment.historyType.gad7')}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {new Date(entry.timestamp).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
+                      {new Date(entry.timestamp).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm' })}
                     </div>
                     {/* Score swing warning (#7) */}
                     {scoreSwings.some(s => s.index === idx) && (
@@ -440,7 +444,7 @@ export const ClinicalAssessment: React.FC = () => {
                       title={t('clinicalAssessment.q9BadgeHint')}
                     >
                       <ExclamationTriangleIcon className="w-3 h-3" aria-hidden="true" /> {t('clinicalAssessment.q9Badge')}
-                      <span className="sr-only">{t('clinicalAssessment.q9BadgeHint')}</span>
+                      <span className="sr-only">: {t('clinicalAssessment.q9BadgeHint')}</span>
                     </span>
                   )}
                 </div>
@@ -530,6 +534,31 @@ export const ClinicalAssessment: React.FC = () => {
                 <p className="text-xs text-gray-500 dark:text-gray-400 italic">
                   {t('clinicalAssessment.instruction')}
                 </p>
+
+                {/* Help at once, on any answer above 0 to question 9, before
+                    the form is sent. It was shown only on the result. */}
+                {activeTab === 'phq9' && (responses.self_harm ?? 0) > 0 && (
+                  <div
+                    role="alert"
+                    aria-label="Stöd direkt"
+                    className="rounded-lg border-2 border-red-400 bg-red-50 dark:bg-red-900/40 dark:border-red-600 p-4"
+                  >
+                    <p className="font-semibold text-red-800 dark:text-red-200">
+                      Du behöver inte vara ensam med de här tankarna.
+                    </p>
+                    <p className="text-sm text-red-700 dark:text-red-300 mt-1">
+                      Prata med någon nu, dygnet runt:
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <a href={CRISIS_TEL.emergency} className="min-h-[44px] inline-flex items-center rounded-lg bg-red-600 px-4 font-semibold text-white hover:bg-red-700">
+                        Ring {CRISIS_NUMBERS.emergency} vid akut fara
+                      </a>
+                      <a href={CRISIS_TEL.suicideLine} className="min-h-[44px] inline-flex items-center rounded-lg border-2 border-red-600 px-4 font-semibold text-red-800 dark:text-red-200 hover:bg-red-100 dark:hover:bg-red-900/60">
+                        Mind Självmordslinjen {CRISIS_NUMBERS.suicideLine}
+                      </a>
+                    </div>
+                  </div>
+                )}
 
                 {questions.map((q, idx) => (
                   <div

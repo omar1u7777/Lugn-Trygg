@@ -50,7 +50,7 @@ def test_crisis_contact_logs_name_no_one(caplog):
 
     with caplog.at_level(logging.INFO):
         result = asyncio.run(service._notify_emergency_contacts(
-            alert, [{'name': 'Annika Svensson', 'phone': '+46701234567', 'notify_email': False}]
+            alert, [{'name': 'Annika Svensson', 'phone': '+46701234567', 'notify': True, 'notify_email': False}]
         ))
 
     logged = caplog.text + ' '.join(result['errors'])

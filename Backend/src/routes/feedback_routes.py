@@ -57,7 +57,12 @@ def submit_feedback():
 
     try:
         data = request.get_json(force=True, silent=True) or {}
-        user_id = input_sanitizer.sanitize(data.get("user_id", "").strip())
+        # Who this is from is the token's to say. A user_id in the body is
+        # accepted only when it names the same user.
+        user_id = g.get('user_id') or ''
+        claimed_user_id = str(data.get("user_id") or "").strip()
+        if claimed_user_id and claimed_user_id != user_id:
+            return APIResponse.forbidden('Feedback can only be submitted as yourself')
         rating = data.get("rating", 0)
         category = input_sanitizer.sanitize(data.get("category", "general"))
         logger.info(f"👤 FEEDBACK - User {user_id}, rating: {rating}, category: {category}")

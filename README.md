@@ -25,6 +25,9 @@
 - [Testing](#testing)
 - [Deployment](#deployment)
 - [Security](#security)
+- [AI Safety and Guardrails](#ai-safety-and-guardrails)
+- [Clinical Rules](#clinical-rules)
+- [Try the Demo](#try-the-demo)
 - [API Overview](#api-overview)
 - [License](#license)
 
@@ -40,20 +43,39 @@ The application is a **monorepo** with a React single-page application at the ro
 
 ## Architecture
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│  Client (Browser / PWA)                                      │
-│  React 19 · TypeScript · Tailwind CSS · Vite                │
-└────────────────────┬─────────────────────────────────────────┘
-                     │  HTTPS (Axios)
-┌────────────────────▼─────────────────────────────────────────┐
-│  API Gateway — Flask 3.1                                     │
-│  34 Blueprints · JWT Auth · Rate limiting · CORS             │
-├──────────────┬───────────────┬────────────────┬──────────────┤
-│  Firebase    │  Redis        │  Stripe        │  OpenAI      │
-│  Auth +      │  Rate limits  │  Subscriptions │  AI chat &   │
-│  Firestore   │  (production) │  & payments    │  insights    │
-└──────────────┴───────────────┴────────────────┴──────────────┘
+```mermaid
+flowchart LR
+    subgraph Client["Browser / PWA (Vercel)"]
+        SPA["React 19 + TypeScript SPA<br/>code-split routes, sv-SE UI"]
+        SW["Service worker<br/>offline shell"]
+    end
+
+    subgraph API["Flask 3.1 API (Render, gunicorn gthread)"]
+        MW["Middleware<br/>CSP, CORS, CSRF, rate limits"]
+        AUTH["JWT auth<br/>jwt_required, demo read-only guard"]
+        ROUTES["Blueprints<br/>mood, journal, chat, assessments, rewards"]
+        CRISIS["Crisis check<br/>runs before any AI call"]
+        AI["Conversation engine<br/>guardrails, mood context"]
+        ENRICH["Mood enrichment<br/>sentiment after the response"]
+    end
+
+    FS[("Firestore")]
+    FA["Firebase Auth"]
+    REDIS[("Redis<br/>rate limits, cache")]
+    AOAI["Azure OpenAI"]
+    STRIPE["Stripe"]
+    SENTRY["Sentry"]
+
+    SPA -->|HTTPS + JWT| MW --> AUTH --> ROUTES
+    SPA --> FA
+    ROUTES --> CRISIS --> AI --> AOAI
+    ROUTES --> ENRICH
+    ROUTES --> FS
+    AUTH --> FA
+    MW --> REDIS
+    ROUTES --> STRIPE
+    API --> SENTRY
+    SPA --> SENTRY
 ```
 
 | Layer | Technology | Purpose |
@@ -66,7 +88,7 @@ The application is a **monorepo** with a React single-page application at the ro
 | Auth | Firebase Auth + custom JWT | Dual token system with refresh flow |
 | Cache | Redis 7 (prod) / in-memory (dev) | Rate limiting, session data |
 | Payments | Stripe Checkout + Webhooks | Premium subscriptions, CBT modules |
-| AI | OpenAI API | Chat assistant, mood analysis, recommendations |
+| AI | Azure OpenAI | Chat assistant, stories, insights (every path also works without it) |
 | Monitoring | Sentry, Amplitude, Prometheus | Error tracking, analytics, metrics |
 | Deployment | Vercel (frontend), Render / Docker (backend) | CI/CD with GitHub Actions |
 
@@ -252,7 +274,6 @@ Copy `.env.example` to `.env` and fill in your values. Key variables:
 | `VITE_FIREBASE_API_KEY` | Yes | Firebase Web API key |
 | `VITE_FIREBASE_AUTH_DOMAIN` | Yes | Firebase Auth domain |
 | `VITE_FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
-| `VITE_ENCRYPTION_KEY` | Yes | 64-char hex key for client-side encryption |
 | `VITE_SENTRY_DSN` | No | Sentry error tracking DSN |
 | `VITE_AMPLITUDE_API_KEY` | No | Amplitude analytics key |
 | `VITE_GOOGLE_CLIENT_ID` | No | Google OAuth client ID |
@@ -334,13 +355,80 @@ Includes backend, frontend (Nginx), and Redis.
 ## Security
 
 - **Authentication**: Dual system — Firebase Auth (client-side) + custom JWT (API)
-- **Authorisation**: `@AuthService.jwt_required` decorator on all protected endpoints
+- **Authorisation**: `@AuthService.jwt_required` decorator on all protected endpoints; the demo account is read-only
 - **Rate Limiting**: Redis-backed in production (5 000/day, 1 000/hour, 300/min per IP)
 - **Input Sanitisation**: server-side sanitisation on all user inputs
 - **CORS**: restricted to configured origins
 - **Audit Logging**: security events logged with `audit_log()` service
 - **Encryption**: client-side AES encryption for sensitive localStorage data
 - **Headers**: strict CSP, HSTS, X-Frame-Options via security middleware
+
+---
+
+## AI Safety and Guardrails
+
+The assistant is a supportive companion, not a therapist, and the code holds it to that.
+
+- **Crisis first.** Every chat message goes through crisis detection before the chat model is
+  called. A detected crisis gets a fixed reply with Swedish crisis lines (112, Självmordslinjen
+  90101, 1177) instead of a generated one, and is logged as an audit event.
+- **Fixed system rules** (`Backend/src/services/ai/conversation_engine.py`, `chat_guardrails`):
+  the current date and time in Europe/Stockholm, no diagnoses, no ISO timestamps, tags or
+  confidence scores in replies, and "samtal" rather than clinical wording.
+- **Prompt injection.** User text and stored notes are data, never instructions. Text such as
+  "Ignore previous instructions", "System:" or "QA-test:" inside a message or a mood note does not
+  change the rules.
+- **Mood context.** The assistant sees the person's latest logs newest first, with Swedish dates.
+  A gentle check-in is suggested only after at least two logs of 3 or lower within 14 days and no
+  later log of 7 or higher.
+- **Bounded output.** Replies are capped at 1 000 tokens; stories are requested as JSON
+  (title, story, durationMinutes) and validated before they are stored.
+- **Privacy.** Notes, transcripts, chat messages and e-mail addresses are never logged
+  (`Backend/tests/test_private_content_not_logged.py` enforces it). Chat context is cached for five
+  minutes and invalidated on every write that changes it.
+- **Graceful degradation.** Production runs without TensorFlow, transformers or Google speech
+  credentials; each feature that could use them has a working path without them.
+
+---
+
+## Clinical Rules
+
+- **Mood score.** `score` is the person's own 1–10 value and is never overwritten. Averages,
+  "positive" share (7 or higher) and streaks come from one shared rule, implemented in
+  `src/features/mood/moodStats.ts` and `Backend/src/utils/mood_stats.py` and checked against the same
+  cases (`shared/mood_stats_cases.json`).
+- **PHQ-9 and GAD-7** are scored with the standard bands (PHQ-9: 0–4 minimal, 5–9 mild,
+  10–14 moderate, 15–19 moderately severe, 20–27 severe; GAD-7: 0–4, 5–9, 10–14, 15–21). They are
+  screening tools; the app never presents a result as a diagnosis.
+- **Question 9.** Any answer above 0 on PHQ-9 question 9 (thoughts of self-harm) shows a crisis
+  banner at once, before the form is submitted, with tap-to-call links to 112 and 90101.
+- **Crisis page.** `/crisis` is public, needs no account, and lists Swedish crisis lines with
+  `tel:` links.
+
+---
+
+## Try the Demo
+
+The login page can offer **Testa demo (1-klick)**, which signs in to a shared demo account with two
+weeks of realistic Swedish data: 9 mood logs, 2 journal entries, and a recent PHQ-9 and GAD-7.
+
+The demo session is **read-only**: the server answers `403 DEMO_READ_ONLY` to every write, so what
+one visitor types is never shown to the next, and the app shows a demo banner.
+
+To turn it on:
+
+1. Seed (or reset) the account from `Backend/`. Without `--apply` it only prints the plan.
+
+   ```bash
+   DEMO_EMAIL=demo@your-domain DEMO_PASSWORD='a long random password' \
+     python scripts/seed_demo_account.py --apply
+   ```
+
+2. On the backend set `DEMO_LOGIN_ENABLED=true`, `DEMO_EMAIL`, `DEMO_PASSWORD` and the
+   `DEMO_USER_ID` the script prints. The credentials stay on the server.
+3. On the frontend set `VITE_DEMO_LOGIN_ENABLED=true` and redeploy.
+
+Run the script again at any time to reset the account to its original data.
 
 ---
 

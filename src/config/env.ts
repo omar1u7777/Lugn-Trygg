@@ -8,12 +8,12 @@ type SupportedEnvKeys =
   | 'VITE_FIREBASE_APP_ID'
   | 'VITE_FIREBASE_MEASUREMENT_ID'
   | 'VITE_FIREBASE_VAPID_KEY'
-  | 'VITE_ENCRYPTION_KEY'
   | 'VITE_DASHBOARD_HERO_PUBLIC_ID'
   | 'VITE_WELLNESS_HERO_PUBLIC_ID'
   | 'VITE_JOURNAL_HERO_PUBLIC_ID'
   | 'VITE_ONBOARDING_HERO_PUBLIC_ID'
-  | 'VITE_STRIPE_PUBLISHABLE_KEY';
+  | 'VITE_STRIPE_PUBLISHABLE_KEY'
+  | 'VITE_DEMO_LOGIN_ENABLED';
 
 // ⚠️ SECURITY: NO DEFAULT VALUES FOR SENSITIVE KEYS!
 // All sensitive configuration MUST be set via environment variables.
@@ -32,12 +32,12 @@ const DEFAULTS: Record<SupportedEnvKeys, string | undefined> = {
   VITE_FIREBASE_APP_ID: undefined,  // ✅ REQUIRED: Must be set via .env
   VITE_FIREBASE_MEASUREMENT_ID: undefined,  // Optional: Analytics measurement ID
   VITE_FIREBASE_VAPID_KEY: undefined,  // Optional: Push notifications VAPID key
-  VITE_ENCRYPTION_KEY: undefined,  // ✅ REQUIRED: Must be set via .env - NEVER hardcode!
   VITE_DASHBOARD_HERO_PUBLIC_ID: undefined,  // Optional Cloudinary public ID for dashboard hero
   VITE_WELLNESS_HERO_PUBLIC_ID: undefined,  // Optional Cloudinary public ID for wellness hero artwork
   VITE_JOURNAL_HERO_PUBLIC_ID: undefined,  // Optional Cloudinary public ID for journal hero artwork
   VITE_ONBOARDING_HERO_PUBLIC_ID: undefined,  // Optional Cloudinary public ID for onboarding hero artwork
   VITE_STRIPE_PUBLISHABLE_KEY: undefined,  // Optional: Stripe publishable key (pk_live_... or pk_test_...) for Stripe Elements
+  VITE_DEMO_LOGIN_ENABLED: undefined,  // Optional: 'true' shows "Testa demo" on the login page (needs DEMO_* on the backend)
 };
 
 declare global {
@@ -68,12 +68,12 @@ const readViteKey = (key: SupportedEnvKeys): string | undefined => {
       case 'VITE_FIREBASE_APP_ID':               return import.meta.env.VITE_FIREBASE_APP_ID;
       case 'VITE_FIREBASE_MEASUREMENT_ID':       return import.meta.env.VITE_FIREBASE_MEASUREMENT_ID;
       case 'VITE_FIREBASE_VAPID_KEY':            return import.meta.env.VITE_FIREBASE_VAPID_KEY;
-      case 'VITE_ENCRYPTION_KEY':                return import.meta.env.VITE_ENCRYPTION_KEY;
       case 'VITE_DASHBOARD_HERO_PUBLIC_ID':      return import.meta.env.VITE_DASHBOARD_HERO_PUBLIC_ID;
       case 'VITE_WELLNESS_HERO_PUBLIC_ID':       return import.meta.env.VITE_WELLNESS_HERO_PUBLIC_ID;
       case 'VITE_JOURNAL_HERO_PUBLIC_ID':        return import.meta.env.VITE_JOURNAL_HERO_PUBLIC_ID;
       case 'VITE_ONBOARDING_HERO_PUBLIC_ID':     return import.meta.env.VITE_ONBOARDING_HERO_PUBLIC_ID;
       case 'VITE_STRIPE_PUBLISHABLE_KEY':         return import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+      case 'VITE_DEMO_LOGIN_ENABLED':             return import.meta.env.VITE_DEMO_LOGIN_ENABLED;
       default:                                   return undefined;
     }
   } catch {
@@ -109,14 +109,13 @@ const validateRequiredEnvVars = () => {
     'VITE_FIREBASE_AUTH_DOMAIN',
     'VITE_FIREBASE_PROJECT_ID',
     'VITE_FIREBASE_STORAGE_BUCKET',
-    'VITE_ENCRYPTION_KEY',
   ];
 
   const missing = required.filter(key => {
     const value = getEnvValue(key);
     // Empty string is valid for VITE_BACKEND_URL (same-origin proxy)
     if (key === 'VITE_BACKEND_URL' && value === '') return false;
-    return !value || value === 'your-encryption-key-here' || value === 'undefined';
+    return !value || value === 'undefined';
   });
 
   if (missing.length > 0 && typeof process !== 'undefined' && process.env?.NODE_ENV !== 'test') {
@@ -182,45 +181,8 @@ export const getFirebaseVapidKey = (): string | undefined => getEnvValue('VITE_F
  */
 export const getStripePublishableKey = (): string | undefined => getEnvValue('VITE_STRIPE_PUBLISHABLE_KEY');
 
-// Lazily-generated fallback so the app can boot even
-// when VITE_ENCRYPTION_KEY is missing from the environment.
-let _generatedFallbackKey: string | null = null;
-
-export const getEncryptionKey = (): string => {
-  const key = getEnvValue('VITE_ENCRYPTION_KEY');
-  // Reject common placeholder patterns
-  if (key && key !== 'your-encryption-key-here' && !key.startsWith('your-')) {
-    return key;
-  }
-
-  // In production, refuse to start with a missing key — encrypted data would be
-  // permanently lost on every page refresh.
-  const isProduction =
-    typeof window !== 'undefined' && !window.location.hostname.includes('localhost');
-  if (isProduction) {
-    throw new Error(
-      '[C4] VITE_ENCRYPTION_KEY is not set in production. '
-      + 'Encrypted data (journals, memories) will be unreadable. '
-      + 'Generate a key with: python -c "import secrets; print(secrets.token_urlsafe(32))" '
-      + 'and set VITE_ENCRYPTION_KEY in your frontend .env (same value as ENCRYPTION_KEY in backend).',
-    );
-  }
-
-  // Development only: generate a per-session random key so the app can boot
-  // without a .env file. Data encrypted with this key will NOT survive a page
-  // refresh — this is intentional and acceptable in local development.
-  if (!_generatedFallbackKey) {
-    _generatedFallbackKey = Array.from(
-      crypto.getRandomValues(new Uint8Array(32)),
-      (b) => b.toString(16).padStart(2, '0'),
-    ).join('');
-    console.warn(
-      '[env] VITE_ENCRYPTION_KEY is not set – using a per-session random key (dev only). '
-      + 'Set VITE_ENCRYPTION_KEY in your .env for persistent encrypted storage.',
-    );
-  }
-  return _generatedFallbackKey;
-};
+/** Whether the login page offers "Testa demo" (the backend must have DEMO_* set too). */
+export const isDemoLoginEnabled = (): boolean => getEnvValue('VITE_DEMO_LOGIN_ENABLED') === 'true';
 
 const DEFAULT_DASHBOARD_HERO_PUBLIC_ID = 'hero-bild_pfcdsx';
 const DEFAULT_WELLNESS_HERO_PUBLIC_ID = 'hero-bild_pfcdsx';

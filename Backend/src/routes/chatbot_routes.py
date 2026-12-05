@@ -1079,6 +1079,7 @@ Vad ligger dig varmast på hjärtat just nu? Att utforska dina känslor och tank
 @chatbot_bp.route("/session/close", methods=["POST", "OPTIONS"])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
+@consent_service.require_consent(['ai_processing'])
 def close_chat_session():
     """Generate and persist a summary of the just-ended session.
 
@@ -1423,6 +1424,27 @@ def generate_exercise_content(exercise_type: str, duration: int) -> dict:
 # Advanced AI Chat Analytics Endpoints
 # =============================================================================
 
+def _premium_required(user_id: str | None):
+    """An error response unless the user's plan includes the chat analysis.
+
+    The page that shows it is a Premium page, but that is the browser's
+    decision; these endpoints answered anyone who was signed in. A plan that
+    cannot be read is refused: it is a paid feature, not a safety one.
+    """
+    try:
+        user_doc = db.collection("users").document(user_id).get()
+        user_data = (user_doc.to_dict() or {}) if user_doc.exists else {}
+        plan = SubscriptionService.get_plan_context(user_data, user_id=user_id)
+    except Exception:
+        logger.exception("Could not read the plan for the chat analysis")
+        return APIResponse.error("Plan could not be verified", "SERVICE_UNAVAILABLE", 503)
+    if plan.get("is_premium") or plan.get("is_trial"):
+        return None
+    return APIResponse.error(
+        "The chat analysis requires a premium subscription", "PREMIUM_REQUIRED", 403, {"requiredPlan": "premium"}
+    )
+
+
 @chatbot_bp.route("/analysis/framework", methods=["GET", "OPTIONS"])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
@@ -1433,6 +1455,10 @@ def get_therapeutic_framework_analysis():
     """
     if request.method == 'OPTIONS':
         return _preflight_response()
+
+    denied = _premium_required(g.get('user_id'))
+    if denied:
+        return denied
 
     if not FRAMEWORK_AVAILABLE:
         return APIResponse.error("Framework analysis unavailable", "SERVICE_UNAVAILABLE", 503)
@@ -1509,6 +1535,10 @@ def get_therapeutic_progress():
     """
     if request.method == 'OPTIONS':
         return _preflight_response()
+
+    denied = _premium_required(g.get('user_id'))
+    if denied:
+        return denied
 
     if not PROGRESS_AVAILABLE:
         return APIResponse.error("Progress tracking unavailable", "SERVICE_UNAVAILABLE", 503)
@@ -1611,6 +1641,10 @@ def get_conversation_quality_metrics():
     """
     if request.method == 'OPTIONS':
         return _preflight_response()
+
+    denied = _premium_required(g.get('user_id'))
+    if denied:
+        return denied
 
     if not FRAMEWORK_AVAILABLE:
         return APIResponse.error("Quality analysis unavailable", "SERVICE_UNAVAILABLE", 503)

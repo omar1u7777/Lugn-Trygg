@@ -64,6 +64,8 @@ _db: "_FirestoreClient" = db  # type: ignore[assignment]
 _auth: "_firebase_auth_type" = firebase_auth  # type: ignore[assignment]
 
 
+from src.utils.account_status import is_account_closed
+
 logger = logging.getLogger(__name__)
 
 # Sign-in error codes from Firebase that login_user acts on. The reply belongs
@@ -515,6 +517,10 @@ class AuthService:
                 logger.warning("Failed to apply defensive revocation for user %s", user_id)
             return None, None, None, "Refresh token has been revoked"
 
+        # A closed account gets no new tokens, whatever sessions it still has.
+        if repo.get_user_profile(user_id).get("is_active") is False:
+            return None, None, None, "Account is closed"
+
         return user_id, jti, payload, None
 
     @staticmethod
@@ -630,6 +636,11 @@ class AuthService:
                 logger.warning(f"⚠️ Invalid user_id format: {user_id}")
                 return None, "Invalid user ID in token"
 
+            # A token issued before its account was closed is still a valid
+            # signature. No database read: see account_status.
+            if is_account_closed(user_id):
+                return None, "Account is closed"
+
             return user_id, None
 
         except jwt.ExpiredSignatureError:
@@ -665,6 +676,15 @@ class AuthService:
 
             # Set user_id in Flask g context
             g.user_id = user_id
+
+            # The shared demo account is read-only (utils/demo_account.py).
+            from ..utils.demo_account import blocks_write
+            if blocks_write(user_id, request.method, request.path):
+                return jsonify({
+                    "success": False,
+                    "error": "DEMO_READ_ONLY",
+                    "message": "The demo account is read-only",
+                }), 403
 
             return f(*args, **kwargs)
         return decorated_function

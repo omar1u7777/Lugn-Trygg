@@ -10,7 +10,9 @@ from ..services.auth_service import AuthService
 from ..services.rate_limiting import rate_limit_by_endpoint
 from ..utils.client_error import ClientError
 from ..utils.context_cache import invalidate_user_context
+from ..utils.emergency_contacts import EmergencyContactError, normalize_contacts
 from ..utils.input_sanitization import sanitize_text
+from ..utils.notification_prefs import push_allowed
 from ..utils.response_utils import APIResponse
 from ..utils.wellness_goals import extract_and_validate_wellness_goals
 
@@ -166,7 +168,12 @@ def get_user_profile():
             "email": email,
             "language": user_data.get('language', 'sv'),
             "timezone": user_data.get('timezone', 'Europe/Stockholm'),
-            "preferences": user_data.get('preferences', {}),
+            # The push toggle shows what is in effect, not just what was
+            # saved: never set, it follows the browser permission.
+            "preferences": {
+                **(user_data.get('preferences') or {}),
+                "pushNotifications": push_allowed(user_data),
+            },
             "createdAt": user_data.get('createdAt'),
             "updatedAt": user_data.get('updatedAt')
         }
@@ -352,6 +359,58 @@ def get_wellness_goals():
     except Exception as e:
         logger.exception(f"Failed to get wellness goals: {e}")
         return APIResponse.error("Failed to get wellness goals", "INTERNAL_ERROR", 500)
+
+
+# The fields an invalid emergency contact can be reported for.
+CONTACT_FIELDS = {name: name for name in ('contacts', 'name', 'phone', 'relation', 'notify')}
+
+
+@users_bp.route('/emergency-contacts', methods=['GET'])
+@AuthService.jwt_required
+@rate_limit_by_endpoint
+def get_emergency_contacts():
+    """The person's own emergency contacts (utils/emergency_contacts.py)."""
+    user_id = g.get('user_id')
+    if not user_id:
+        return APIResponse.unauthorized("Authentication required")
+    try:
+        user_doc = db.collection('users').document(user_id).get()  # type: ignore
+        data = user_doc.to_dict() if user_doc.exists else {}
+        return APIResponse.success({"contacts": (data or {}).get('emergency_contacts', [])},
+                                   "Emergency contacts retrieved")
+    except Exception:
+        logger.exception("Failed to get emergency contacts")
+        return APIResponse.error("Failed to get emergency contacts", "INTERNAL_ERROR", 500)
+
+
+@users_bp.route('/emergency-contacts', methods=['PUT'])
+@AuthService.jwt_required
+@rate_limit_by_endpoint
+def save_emergency_contacts():
+    """Replace the person's emergency contacts. Contacts are never logged."""
+    user_id = g.get('user_id')
+    if not user_id:
+        return APIResponse.unauthorized("Authentication required")
+    payload = request.get_json(silent=True) or {}
+    try:
+        contacts = normalize_contacts(payload.get('contacts'))
+    except EmergencyContactError as invalid:
+        # A fixed text per field: nothing from the exception reaches the response.
+        field = CONTACT_FIELDS.get(invalid.field, 'contacts')
+        return APIResponse.error("Invalid emergency contact", "INVALID_EMERGENCY_CONTACT", 400, {"field": field})
+    try:
+        db.collection('users').document(user_id).set(  # type: ignore
+            {'emergency_contacts': contacts, 'updated_at': datetime.now(UTC).isoformat()}, merge=True,
+        )
+        audit_log(
+            event_type="EMERGENCY_CONTACTS_UPDATED",
+            user_id=user_id,
+            details={"count": len(contacts), "notify_count": sum(c['notify'] for c in contacts)},
+        )
+        return APIResponse.success({"contacts": contacts}, "Emergency contacts saved")
+    except Exception:
+        logger.exception("Failed to save emergency contacts")
+        return APIResponse.error("Failed to save emergency contacts", "INTERNAL_ERROR", 500)
 
 
 @users_bp.route('/wellness-goals', methods=['POST'])

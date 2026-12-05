@@ -12,6 +12,7 @@ export const API_ENDPOINTS = {
     LOGOUT: '/api/v1/auth/logout',
     REFRESH_TOKEN: '/api/v1/auth/refresh',
     GOOGLE_LOGIN: '/api/v1/auth/google-login',
+    DEMO_LOGIN: '/api/v1/auth/demo-login',
     RESET_PASSWORD: '/api/v1/auth/reset-password',
     CONFIRM_PASSWORD_RESET: '/api/v1/auth/confirm-password-reset',
     CHANGE_EMAIL: '/api/v1/auth/change-email',
@@ -126,6 +127,8 @@ export const API_ENDPOINTS = {
     GRATITUDE: '/api/v1/users/gratitude',
     /** GET/POST exercise, meditation and article counters */
     ACTIVITY_PROGRESS: '/api/v1/users/activity-progress',
+    /** GET/PUT the person's own emergency contacts */
+    EMERGENCY_CONTACTS: '/api/v1/users/emergency-contacts',
   } as const,
 
   /** Journal endpoints - Mental health journaling */
@@ -315,6 +318,7 @@ export const API_ENDPOINTS = {
     MOOD_LEADERBOARD: '/api/v1/leaderboard/moods',
     USER_RANKING: '/api/v1/leaderboard/user',
     WEEKLY_WINNERS: '/api/v1/leaderboard/weekly-winners',
+    COMMUNITY_SIZE: '/api/v1/leaderboard/community-size',
   } as const,
 
   /** Voice processing endpoints */
@@ -541,7 +545,7 @@ export const HTTP_STATUS = {
 /** User-facing error messages in Swedish */
 export const ERROR_MESSAGES = {
   NETWORK_ERROR: 'Nätverksfel. Kontrollera din internetanslutning.',
-  OFFLINE_QUEUED: 'Nätverksfel. Förfrågan sparad för senare synkronisering.',
+  OFFLINE: 'Ingen internetanslutning. Det du försökte spara har inte sparats. Försök igen när du är online.',
   RATE_LIMIT_EXCEEDED: 'För många förfrågningar. Försök igen om',
   TIMEOUT: 'Förfrågan tog för lång tid. Kontrollera din internetanslutning.',
   UNAUTHORIZED: 'Du är inte inloggad. Logga in igen.',

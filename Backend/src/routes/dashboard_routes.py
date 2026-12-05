@@ -18,6 +18,7 @@ from ..services.audit_service import audit_log
 from ..services.auth_service import AuthService
 from ..services.rate_limiting import rate_limit_by_endpoint
 from ..utils.input_sanitization import input_sanitizer
+from ..utils.mood_stats import mood_stats, normalized_score
 from ..utils.response_utils import APIResponse
 
 # Validate user_id format: Firebase UID is alphanumeric 28 chars
@@ -61,6 +62,10 @@ def _preflight_response():
     """Return a typed 204 No Content response for OPTIONS preflight requests."""
     return make_response('', 204)
 
+
+# Mood logs a summary reads; far above what a person logs, and the cap keeps a
+# runaway account from turning one request into an unbounded read.
+MAX_MOODS_READ = 5000
 logger = logging.getLogger(__name__)
 
 
@@ -97,34 +102,6 @@ def get_csrf_token():
     return response
 
 
-def _get_score_from_mood_text(mood_text: str) -> str:
-    """Infer score from mood text (Swedish keywords)"""
-    mood_text = mood_text.lower() if mood_text else ''
-
-    # Very positive moods (8-10)
-    if any(word in mood_text for word in ['fantastisk', 'underbar', 'lycklig', 'euforisk', 'strålande']):
-        return "9/10"
-    if any(word in mood_text for word in ['glad', 'nöjd', 'bra', 'positiv', 'energisk', 'spännande']):
-        return "8/10"
-
-    # Moderately positive (6-7)
-    if any(word in mood_text for word in ['okej', 'lugn', 'avslappnad', 'stabil']):
-        return "7/10"
-
-    # Neutral (5)
-    if any(word in mood_text for word in ['neutral', 'så där', 'varken', 'medel']):
-        return "5/10"
-
-    # Negative moods (2-4)
-    if any(word in mood_text for word in ['trött', 'uttråkad', 'irriterad', 'stressad']):
-        return "4/10"
-    if any(word in mood_text for word in ['ledsen', 'orolig', 'nervös', 'ängslig']):
-        return "3/10"
-    if any(word in mood_text for word in ['arg', 'frustrerad', 'deprimerad', 'hopplös']):
-        return "2/10"
-
-    # Default to neutral if no match
-    return "5/10"
 
 # In-memory cache for dashboard data (5 minute TTL)
 _dashboard_cache: dict[str, dict[str, Any]] = {}
@@ -257,7 +234,9 @@ def get_dashboard_summary(user_id: str):
         # CRITICAL FIX: Moods are stored in user subcollection, not root collection
         try:
             # Correct path: users/{user_id}/moods (subcollection)
-            moods_ref = db.collection('users').document(user_id).collection('moods').order_by('timestamp', direction='DESCENDING').limit(100)
+            # Every log, as Data Storytelling reads them: with the newest 100
+            # only, someone with 129 logs saw two different averages.
+            moods_ref = db.collection('users').document(user_id).collection('moods').order_by('timestamp', direction='DESCENDING').limit(MAX_MOODS_READ)
             mood_docs = list(moods_ref.stream())
             logger.info(f"📊 Dashboard - Found {len(mood_docs)} moods for user {user_id[:8]}...")
         except Exception as e:
@@ -280,56 +259,12 @@ def get_dashboard_summary(user_id: str):
         scored_samples: list[tuple[datetime, float]] = []
         for doc in mood_docs:
             mood_data = doc.to_dict()
-            # CRITICAL FIX: Get score from user input (1-10 scale), not sentiment score
-            score = mood_data.get('score')
-            sentiment_score = mood_data.get('sentiment_score')
-
-            # Determine the best score to use
-            final_score = None
-
-            # Check if we have a valid user score (1-10, not 0)
-            if score is not None:
-                try:
-                    score_val = float(score)
-                    if 1 <= score_val <= 10:
-                        # Valid user score
-                        final_score = score_val
-                    elif score_val == 0:
-                        # Score is 0 means not set - try sentiment
-                        if sentiment_score is not None:
-                            try:
-                                sent_val = float(sentiment_score)
-                                if -1 <= sent_val <= 1:
-                                    final_score = round((sent_val + 1) * 4.5 + 1, 1)
-                            except (ValueError, TypeError):
-                                pass
-                        # Fallback to mood text inference
-                        if final_score is None:
-                            mood_text = mood_data.get('mood_text', '').lower()
-                            inferred = _get_score_from_mood_text(mood_text)
-                            if inferred != "N/A":
-                                final_score = float(inferred.replace('/10', ''))
-                    elif -1 <= score_val <= 1:
-                        # This is actually a sentiment score in wrong field
-                        final_score = round((score_val + 1) * 4.5 + 1, 1)
-                except (ValueError, TypeError):
-                    pass
-
-            # If still no score, try sentiment_score directly
-            if final_score is None and sentiment_score is not None:
-                try:
-                    sent_val = float(sentiment_score)
-                    if -1 <= sent_val <= 1:
-                        final_score = round((sent_val + 1) * 4.5 + 1, 1)
-                except (ValueError, TypeError):
-                    pass
-
-            # Parse timestamp once (UTC-aware) for weekly window + sparkline samples
+            # The shared rule (utils/mood_stats.py), as in every other view.
+            final_score = normalized_score(mood_data)
             mood_time = _parse_to_utc_datetime(mood_data.get('timestamp'))
 
             # Add to scores if valid
             if final_score is not None:
-                final_score = max(1, min(10, final_score))  # Clamp to 1-10
                 mood_scores.append(final_score)
                 if mood_time is not None:
                     scored_samples.append((mood_time, final_score))
@@ -338,8 +273,8 @@ def get_dashboard_summary(user_id: str):
             if mood_time and mood_time >= week_start:
                 weekly_progress += 1
 
-        if mood_scores:
-            average_mood = round(sum(mood_scores) / len(mood_scores), 1)
+        # The shared rule (utils/mood_stats.py), the same as every other view.
+        average_mood = mood_stats([doc.to_dict() or {} for doc in mood_docs])['average'] or 0
 
         # Build chronological mood samples for the dashboard sparkline so the
         # trend line and the average are derived from the same dataset.
@@ -426,70 +361,6 @@ def get_dashboard_summary(user_id: str):
                 timestamp_str = datetime.fromtimestamp(timestamp.timestamp(), tz=UTC).isoformat()
             else:
                 timestamp_str = str(timestamp)
-
-            # CRITICAL FIX: Get score properly
-            # 'score' is user's 1-10 input, 'sentiment_score' is AI analysis (-1 to 1)
-            raw_score = mood_data.get('score')
-            sentiment_score = mood_data.get('sentiment_score')
-
-            # Determine the best score to display
-            score_display = "N/A"
-
-            # Check if we have a valid user score (1-10 range, not 0)
-            if raw_score is not None:
-                try:
-                    score_val = float(raw_score)
-                    # Valid user score is 1-10 (0 means no score was set)
-                    if 1 <= score_val <= 10:
-                        # Format nicely (no decimals if whole number)
-                        if score_val == int(score_val):
-                            score_display = f"{int(score_val)}/10"
-                        else:
-                            score_display = f"{score_val:.1f}/10"
-                    elif score_val == 0 and sentiment_score is not None:
-                        # Score is 0, but we have sentiment - use sentiment
-                        try:
-                            sent_val = float(sentiment_score)
-                            # Convert from -1 to 1 range to 1-10
-                            converted = round((sent_val + 1) * 4.5 + 1, 1)
-                            converted = max(1, min(10, converted))
-                            if converted == int(converted):
-                                score_display = f"{int(converted)}/10"
-                            else:
-                                score_display = f"{converted:.1f}/10"
-                        except (ValueError, TypeError):
-                            # Try mood_text as fallback
-                            mood_text = mood_data.get('mood_text', '').lower()
-                            score_display = _get_score_from_mood_text(mood_text)
-                    elif -1 <= score_val <= 1:
-                        # This is actually a sentiment score stored in wrong field
-                        converted = round((score_val + 1) * 4.5 + 1, 1)
-                        converted = max(1, min(10, converted))
-                        if converted == int(converted):
-                            score_display = f"{int(converted)}/10"
-                        else:
-                            score_display = f"{converted:.1f}/10"
-                except (ValueError, TypeError):
-                    pass
-
-            # If still N/A, try sentiment_score
-            if score_display == "N/A" and sentiment_score is not None:
-                try:
-                    sent_val = float(sentiment_score)
-                    if -1 <= sent_val <= 1:
-                        converted = round((sent_val + 1) * 4.5 + 1, 1)
-                        converted = max(1, min(10, converted))
-                        if converted == int(converted):
-                            score_display = f"{int(converted)}/10"
-                        else:
-                            score_display = f"{converted:.1f}/10"
-                except (ValueError, TypeError):
-                    pass
-
-            # Last resort: try to infer from mood_text
-            if score_display == "N/A":
-                mood_text = mood_data.get('mood_text', '').lower()
-                score_display = _get_score_from_mood_text(mood_text)
 
             # Use mood_text for user-friendly description
             mood_text = mood_data.get('mood_text', 'Kände mig')

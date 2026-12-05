@@ -3,6 +3,7 @@ import { Outlet, useLocation, Navigate } from 'react-router-dom';
 import Navigation from './Navigation';
 import Sidebar from './Sidebar';
 import BottomNav from './BottomNav';
+import DemoBanner from './DemoBanner';
 import AppLayout from '../AppLayout';
 import { LoadingSpinner } from '../LoadingStates';
 import { useTranslation } from 'react-i18next';
@@ -82,6 +83,7 @@ const ProtectedAppShell: React.FC = () => {
           dir={i18n.dir()}
         >
           <div className={`${isContentHeavyRoute ? 'max-w-7xl' : 'max-w-6xl'} mx-auto`}>
+            <DemoBanner />
             <Suspense fallback={suspenseFallback}>
               <Outlet />
             </Suspense>

@@ -730,3 +730,28 @@ def _no_background_mood_analysis(mocker):
     answered. No test should leave a thread running against another test's
     mocks; tests of the hand-over patch this name themselves."""
     mocker.patch('src.routes.mood_routes.schedule_sentiment_analysis', return_value=True)
+
+
+@pytest.fixture(autouse=True)
+def _no_account_stays_closed_between_tests():
+    """Closing an account is remembered in the worker's memory for as long as
+    an access token lives. Every test uses the same user id, so one test's
+    closed account must not be the next test's."""
+    from src.utils import account_status
+    account_status.reset()
+    yield
+    account_status.reset()
+
+
+@pytest.fixture(autouse=True)
+def _test_user_has_consented(request, monkeypatch):
+    """The signed-in test user has given every consent.
+
+    AI and voice routes refuse a missing consent (require_consent is
+    strict). Tests about something else run as a user who has consented;
+    tests of the consent check itself are marked `real_consent`.
+    """
+    if request.node.get_closest_marker('real_consent'):
+        return
+    from src.services.consent_service import ConsentService
+    monkeypatch.setattr(ConsentService, 'consent_problem', lambda self, user_id, consent_types: None)

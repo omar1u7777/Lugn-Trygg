@@ -2037,19 +2037,20 @@ def test_get_monthly_analytics_exception(client, mocker, auth_csrf_headers):
 @pytest.mark.parametrize(
     "total,average,trend,positive,negative,neutral,expected_substring",
     [
-        (0, 0, "stable", 0, 0, 0, "Start logging your mood daily"),
-        (8, 8.0, "improving", 5, 1, 2, "Fantastic!"),
-        (8, 6.0, "improving", 5, 1, 2, "good"),
-        (8, 4.5, "declining", 2, 5, 1, "challenging"),
-        (8, 3.0, "stable", 1, 6, 1, "challenging"),
-        (8, 6.0, "stable", 5, 1, 2, "stable"),
-        (8, 6.0, "improving", 5, 1, 2, "positive trend"),
-        (8, 6.0, "declining", 5, 1, 2, "dipped"),
-        (10, 6.0, "stable", 5, 1, 4, "Excellent habit"),
-        (5, 6.0, "stable", 5, 0, 0, "Great start"),
-        (1, 6.0, "stable", 1, 0, 0, "Regular logging helps"),
-        (5, 6.0, "stable", 4, 1, 0, "majority of your entries"),
-        (5, 6.0, "stable", 1, 4, 0, "Breathing and meditation"),
+        # The text is shown as is on /weekly-analysis, so it is Swedish.
+        (0, 0, "stable", 0, 0, 0, "Logga ditt humör varje dag"),
+        (8, 8.0, "improving", 5, 1, 2, "Fantastiskt!"),
+        (8, 6.0, "improving", 5, 1, 2, "har varit bra"),
+        (8, 4.5, "declining", 2, 5, 1, "tunga dagar"),
+        (8, 3.0, "stable", 1, 6, 1, "varit tung"),
+        (8, 6.0, "stable", 5, 1, 2, "stabilt"),
+        (8, 6.0, "improving", 5, 1, 2, "går uppåt"),
+        (8, 6.0, "declining", 5, 1, 2, "gått ner"),
+        (10, 6.0, "stable", 5, 1, 4, "Bra vana"),
+        (5, 6.0, "stable", 5, 0, 0, "Bra start"),
+        (1, 6.0, "stable", 1, 0, 0, "Du har loggat 1 gång."),
+        (5, 6.0, "stable", 4, 1, 0, "De flesta av dina loggar"),
+        (5, 6.0, "stable", 1, 4, 0, "Andning och meditation"),
     ],
 )
 def test_generate_weekly_insights_branches(

@@ -150,6 +150,8 @@ export interface AIStory {
  */
 interface StoryHistoryItem {
   id: string;
+  title?: string;
+  durationMinutes?: number;
   storyPreview?: string;
   dominantMood?: string;
   locale?: string;
@@ -167,6 +169,8 @@ interface GeneratedStoryResponse {
   id?: string | null;
   /** False when the AI service failed and a general story was returned unsaved. */
   saved?: boolean;
+  title?: string;
+  durationMinutes?: number;
   story?: string;
   dominantMood?: string;
   locale?: string;
@@ -196,12 +200,12 @@ const TITLE_MAX_LENGTH = 60;
  * carried the "###" and stopped mid-word ("…bodde i en lit").
  */
 export const deriveTitle = (text: string): string => {
-  if (!text) return "Untitled Story";
+  if (!text) return "Berättelse utan titel";
   const firstLine = text.trim().split("\n")[0] ?? "";
   const heading = /^#{1,6}\s+(.+)$/.exec(firstLine.trim());
   const source = heading?.[1] ?? (text.trim().split(/[.!?]\s+/)[0] ?? "");
   const clean = source.replace(/[#*_`]/g, "").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
-  if (!clean) return "Untitled Story";
+  if (!clean) return "Berättelse utan titel";
   if (clean.length <= TITLE_MAX_LENGTH) return clean;
   const cut = clean.slice(0, TITLE_MAX_LENGTH);
   const lastSpace = cut.lastIndexOf(" ");
@@ -211,26 +215,75 @@ export const deriveTitle = (text: string): string => {
 const normaliseMood = (mood: unknown): string =>
   typeof mood === "string" && mood ? mood.toLowerCase() : "neutral";
 
+const MOOD_LABELS: Record<string, string> = {
+  happy: "Glad",
+  calm: "Lugn",
+  neutral: "Neutral",
+  sad: "Ledsen",
+  anxious: "Orolig",
+  stressed: "Stressad",
+};
+
+/** The story's mood in Swedish; the backend sends an English id. */
+export const moodLabel = (mood: string): string => MOOD_LABELS[mood] ?? "Neutral";
+
+/** Text without markdown marks, whitespace collapsed. */
+const plainText = (text: string): string =>
+  text
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/[*_`#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** A card's excerpt: plain text, cut at a word. */
+export const storyExcerpt = (text: string, maxLength: number): string => {
+  const plain = plainText(text);
+  if (plain.length <= maxLength) return plain;
+  const cut = plain.slice(0, maxLength);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+};
+
+/**
+ * The title and the text to show. The server's title is used when it sends
+ * one. Otherwise the title is guessed from a heading line, and that line is
+ * taken out of the text so the card does not open with its own title twice.
+ */
+const titleAndBody = (title: unknown, content: string): { title: string; body: string } => {
+  const body = content.trim();
+  if (typeof title === "string" && title.trim()) return { title: plainText(title), body };
+  const [firstLine = "", ...rest] = body.split("\n");
+  if (/^#{1,6}\s+/.test(firstLine.trim())) {
+    return { title: deriveTitle(firstLine), body: rest.join("\n").trim() };
+  }
+  return { title: deriveTitle(body), body };
+};
+
+const durationSeconds = (minutes: unknown, text: string): number =>
+  typeof minutes === "number" && Number.isFinite(minutes) && minutes > 0
+    ? Math.round(minutes * 60)
+    : estimateDurationSeconds(text);
+
 const deriveMood = (raw: { dominantMood?: string; moodSummary?: Record<string, unknown> }): string =>
   normaliseMood(raw.dominantMood ?? raw.moodSummary?.dominant_mood ?? raw.moodSummary?.dominantMood);
 
 const mapHistoryToAIStory = (raw: StoryHistoryItem): AIStory => {
-  const content = raw.storyPreview || "";
+  const { title, body } = titleAndBody(raw.title, raw.storyPreview || "");
   const mood = normaliseMood(raw.dominantMood);
   return {
     id: raw.id,
-    title: deriveTitle(content),
-    content,
+    title,
+    content: body,
     mood,
-    category: mood,
-    duration: estimateDurationSeconds(content),
+    category: moodLabel(mood),
+    duration: durationSeconds(raw.durationMinutes, body),
     isFavorite: false,
     createdAt: raw.generatedAt || "",
   };
 };
 
 const mapGeneratedToAIStory = (raw: GeneratedStoryResponse): AIStory => {
-  const content = raw.story || "";
+  const { title, body } = titleAndBody(raw.title, raw.story || "");
   const mood = deriveMood(raw);
   return {
     // Prefer the server's real doc id. The old `generated-${Date.now()}`
@@ -239,11 +292,11 @@ const mapGeneratedToAIStory = (raw: GeneratedStoryResponse): AIStory => {
     // the favourite vanished on reload and left an orphaned entry in
     // localStorage forever.
     id: raw.id || `generated-${Date.now()}`,
-    title: deriveTitle(content),
-    content,
+    title,
+    content: body,
     mood,
-    category: mood,
-    duration: estimateDurationSeconds(content),
+    category: moodLabel(mood),
+    duration: durationSeconds(raw.durationMinutes, body),
     isFavorite: false,
     createdAt: raw.generatedAt || new Date().toISOString(),
   };

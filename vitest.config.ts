@@ -42,7 +42,6 @@ export default defineConfig({
   },
   define: {
     'process.env.NODE_ENV': '"test"',
-    'import.meta.env.VITE_ENCRYPTION_KEY': '"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2"', // gitleaks:allow
     'import.meta.env.VITE_FIREBASE_API_KEY': '"test-api-key"',
     'import.meta.env.VITE_FIREBASE_AUTH_DOMAIN': '"test-project.firebaseapp.com"',
     'import.meta.env.VITE_FIREBASE_PROJECT_ID': '"test-project"',

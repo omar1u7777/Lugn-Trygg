@@ -53,19 +53,14 @@ const CRISIS_ITEM = FREE_NAV_ITEMS.find((item) => item.path === CRISIS_PATH);
 
 const DEFAULT_TILE_COLOR = 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
 const TILE_COLORS: Record<string, string> = {
-  '/daily-insights': 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300',
+  '/analys': 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300',
   '/mood/assessment': 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-300',
   '/wellness': 'bg-pink-50 text-pink-600 dark:bg-pink-900/20 dark:text-pink-300',
   '/journal': 'bg-teal-50 text-teal-600 dark:bg-teal-900/20 dark:text-teal-300',
   '/recommendations': 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-300',
   '/ai-stories': 'bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-300',
-  '/insights': 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/20 dark:text-cyan-300',
   '/rewards': 'bg-yellow-50 text-yellow-600 dark:bg-yellow-900/20 dark:text-yellow-300',
   '/social': 'bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-300',
-  '/analytics': 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-300',
-  '/mood/advanced': 'bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-300',
-  '/mood/forecast': 'bg-sky-50 text-sky-600 dark:bg-sky-900/20 dark:text-sky-300',
-  '/weekly-analysis': 'bg-lime-50 text-lime-700 dark:bg-lime-900/20 dark:text-lime-300',
 };
 
 /**

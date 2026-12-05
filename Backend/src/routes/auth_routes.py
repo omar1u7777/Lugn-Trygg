@@ -22,6 +22,7 @@ from ..services.audit_service import audit_log
 from ..services.auth_service import AuthService
 from ..services.rate_limiting import rate_limit_by_endpoint
 from ..services.tamper_detection_service import tamper_detection_service
+from ..utils.demo_account import demo_settings
 from ..utils.input_sanitization import input_sanitizer
 from ..utils.response_utils import APIResponse
 from ..utils.timestamp_utils import parse_iso_timestamp
@@ -42,6 +43,8 @@ try:
     FIREBASE_WEB_API_KEY = settings.firebase_web_api_key
 except ImportError:
     from ..config import FIREBASE_WEB_API_KEY
+
+from src.utils.account_status import mark_account_closed
 
 from ..config import COOKIE_SAMESITE, COOKIE_SECURE, REFRESH_TOKEN_EXPIRES
 
@@ -84,6 +87,25 @@ def _clear_refresh_cookie(response: Response) -> None:
         samesite=COOKIE_SAMESITE,
         path=REFRESH_COOKIE_PATH,
     )
+
+
+def _registration_consents() -> dict:
+    from src.services.consent_service import consent_service
+
+    accepted_at = datetime.now(UTC).isoformat()
+    return {
+        kind: {
+            'granted': True,
+            'granted_at': accepted_at,
+            'version': consent_service.required_consents[kind]['version'],
+            'withdrawn': False,
+        }
+        for kind in ('terms_of_service', 'privacy_policy')
+    }
+
+
+def verify_current_password(email: str, password: str) -> bool:
+    return _verify_current_password(email, password)
 
 
 def _verify_current_password(email: str, password: str) -> bool:
@@ -172,6 +194,10 @@ def register_user(validated_data: RegisterRequest) -> tuple[Response | str, int]
             'biometric_enabled': False,
             'language': 'sv',
             'login_method': 'email',
+            # What the person accepted to create the account, and when. The
+            # request is refused unless both boxes are ticked, and nothing
+            # kept a record that they were.
+            'consents': _registration_consents(),
         }
         user, error = AuthService.register_user(email, password, profile_data=user_profile)
         if error:
@@ -338,37 +364,64 @@ def login_user(validated_data):
                 }
             }, "Tvåfaktorsautentisering krävs")
 
-        response_data = {
-            'accessToken': access_token,
-            'userId': user.uid,
-            'user': {
-                'id': user.uid,
-                'user_id': user.uid,
-                'email': user.email,
-                'name': user_data.get('name', 'Okänd'),
-                'createdAt': created_at_iso,
-                'twoFactorEnabled': user_data.get('two_factor_enabled', False),
-                'biometricEnabled': user_data.get('biometric_enabled', False)
-            }
-        }
-
         audit_log('login_successful', user.uid, {
             'email': _mask_email(user.email),
             'two_factor_enabled': user_data.get('two_factor_enabled', False)
         })
-
-        response = APIResponse.success(response_data, "Inloggning lyckades")
-        # Since APIResponse.success returns a tuple, we need to handle the cookie setting
-        response_data_json, status_code = response
-        response = make_response(response_data_json, status_code)
-        if refresh_token:
-            _set_refresh_cookie(response, refresh_token)
-
-        return response
+        return _session_response(user, user_data, created_at_iso, access_token, refresh_token)
 
     except Exception as e:
         logger.error(f"Login failed: {str(e)}")
         return APIResponse.error("Login failed", "INTERNAL_ERROR", 500)
+
+def _session_response(user, user_data: dict, created_at_iso: str | None,
+                      access_token: str | None, refresh_token: str | None,
+                      **extra_user) -> Response:
+    """The body and refresh cookie of a completed sign-in."""
+    response_data = {
+        'accessToken': access_token,
+        'userId': user.uid,
+        'user': {
+            'id': user.uid,
+            'user_id': user.uid,
+            'email': user.email,
+            'name': user_data.get('name', 'Okänd'),
+            'createdAt': created_at_iso,
+            'twoFactorEnabled': user_data.get('two_factor_enabled', False),
+            'biometricEnabled': user_data.get('biometric_enabled', False),
+            **extra_user,
+        }
+    }
+    body, status_code = APIResponse.success(response_data, "Inloggning lyckades")
+    response = make_response(body, status_code)
+    if refresh_token:
+        _set_refresh_cookie(response, refresh_token)
+    return response
+
+
+@auth_bp.route('/demo-login', methods=['POST', 'OPTIONS'])
+@rate_limit_by_endpoint
+def demo_login():
+    """Sign in to the shared, read-only demo account (utils/demo_account.py)."""
+    if request.method == 'OPTIONS':
+        return _preflight_response()
+
+    settings = demo_settings()
+    if settings is None:
+        return APIResponse.error("Demo login is not enabled", "DEMO_DISABLED", 404)
+
+    try:
+        user, error, access_token, refresh_token = AuthService.login_user(settings.email, settings.password)
+    except Exception as exc:  # noqa: BLE001 - any failure means no demo right now
+        logger.error("Demo login failed: %s", type(exc).__name__)
+        user, error = None, 'exception'
+    if error or not user:
+        logger.error("Demo account could not sign in")
+        return APIResponse.error("The demo account is unavailable", "DEMO_UNAVAILABLE", 503)
+
+    audit_log('demo_login', user.uid, {})
+    return _session_response(user, {'name': 'Demoanvändare'}, None, access_token, refresh_token, demo=True)
+
 
 @auth_bp.route('/verify-2fa', methods=['POST', 'OPTIONS'])
 @rate_limit_by_endpoint
@@ -1520,11 +1573,24 @@ def delete_account(user_id):
             except Exception as auth_err:
                 logger.error(f"Failed to disable Firebase Auth for {user_id[:8]}...: {auth_err}")
 
+            # End every session: other devices hold refresh tokens this
+            # browser's cookie has nothing to do with, and an access token
+            # already issued stays a valid signature until it expires.
+            mark_account_closed(user_id)
+            revoked, _ = AuthService.revoke_all_sessions(user_id, reason='account_closed')
+            if not revoked:
+                logger.error(f"Refresh sessions not revoked for closed account {user_id[:8]}...")
+
             # Cancel active subscriptions
             try:
                 user_doc = db.collection('users').document(user_id).get()
                 user_data = (user_doc.to_dict() or {}) if user_doc.exists else {}
-                stripe_customer_id = user_data.get('stripe_customer_id')
+                # The webhook stores the customer under `subscription`; the
+                # top-level field is where older documents have it.
+                stripe_customer_id = (
+                    (user_data.get('subscription') or {}).get('stripe_customer_id')
+                    or user_data.get('stripe_customer_id')
+                )
                 if stripe_customer_id:
                     import stripe
                     subscriptions = stripe.Subscription.list(customer=stripe_customer_id, status='active')

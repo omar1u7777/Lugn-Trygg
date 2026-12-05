@@ -117,7 +117,7 @@ const DASHBOARD_REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
 const WorldClassDashboard: React.FC<WorldClassDashboardProps> = ({ userId }) => {
   const { t } = useTranslation();
   const { announceToScreenReader } = useAccessibility();
-  const { user } = useAuth();
+  const { user, isConsentModalOpen } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { hasFeature, plan, isPremium, refreshSubscription } = useSubscription();
@@ -558,7 +558,8 @@ const WorldClassDashboard: React.FC<WorldClassDashboardProps> = ({ userId }) => 
   return (
     <div className="world-class-dashboard relative" aria-busy={loading}>
       <WellnessGoalsDialog
-        open={showWellnessOnboarding && !!resolvedUserId}
+        // The consent dialog comes first; the goals follow once it is answered.
+        open={showWellnessOnboarding && !!resolvedUserId && !isConsentModalOpen}
         userId={resolvedUserId}
         goals={wellnessGoals}
         onSaved={(goals) => {

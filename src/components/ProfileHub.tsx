@@ -12,6 +12,7 @@ import { ThemeToggle } from './ui/ThemeToggle';
 import LanguageSwitcher from './LanguageSwitcher';
 import OptimizedImage from './ui/OptimizedImage';
 import useAuth from '../hooks/useAuth';
+import EmergencyContactsEditor from '../features/emergency/EmergencyContactsEditor';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
 import { changeEmail, changePassword, setup2FA, verify2FASetup, deleteAccount } from '../api/api';
@@ -717,6 +718,11 @@ const ProfileHub: React.FC = () => {
                           ? t('profileHub.configuring')
                           : t('profileHub.enable2FA')}
                     </Button>
+                  </div>
+                </Card>
+                <Card padding="none" className="border border-gray-200 dark:border-gray-700">
+                  <div className="p-4 sm:p-6">
+                    <EmergencyContactsEditor />
                   </div>
                 </Card>
               </div>

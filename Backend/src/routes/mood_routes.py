@@ -26,6 +26,7 @@ from google.cloud.firestore import FieldFilter
 from src.firebase_config import db
 from src.services.audit_service import audit_log
 from src.services.auth_service import AuthService
+from src.services.consent_service import consent_service
 from src.services.mood_enrichment import schedule_sentiment_analysis
 from src.services.rate_limiting import rate_limit_by_endpoint
 from src.services.subscription_service import SubscriptionLimitError, SubscriptionService
@@ -345,6 +346,17 @@ def log_mood() -> Response | tuple[Response, int]:
                         )
             except Exception as dedup_err:
                 logger.warning(f"Dedup check failed (non-blocking): {dedup_err}")
+
+        # A recording is transcribed, analysed and stored. Without consent to
+        # voice and AI processing (never given or withdrawn) none of that runs.
+        if audio_file:
+            problem = consent_service.consent_problem(user_id, ['voice_processing', 'ai_processing'])
+            if problem:
+                code, consent_type = problem
+                return APIResponse.error(
+                    f'Voice logging requires {consent_type} consent',
+                    code, 403, {'consent_type': consent_type},
+                )
 
         plan_context = SubscriptionService.get_plan_context(user_data, user_id=user_id)
         try:
@@ -896,8 +908,21 @@ def delete_mood(mood_id: str) -> Response | tuple[Response, int]:
         if not mood_doc.exists:
             return APIResponse.not_found('Mood entry not found')
 
+        # The recording first, then the entry: if the bucket fails the entry
+        # is still there and still points at the file. Only a path in the
+        # user's own folder is acted on.
+        voice_path = (mood_doc.to_dict() or {}).get('voice_path')
+        if isinstance(voice_path, str) and voice_path.startswith(f"users/{user_id}/voice/"):
+            try:
+                firebase_storage.bucket().blob(voice_path).delete()
+            except Exception as storage_error:
+                # Already gone is done; anything else stops the delete.
+                if type(storage_error).__name__ != 'NotFound':
+                    raise
+
         # Delete the mood entry
         mood_ref.delete()
+        invalidate_mood_cache(user_id)
 
         # Audit log the deletion
         audit_log('mood_deleted', user_id, {'mood_id': mood_id})
@@ -1174,6 +1199,18 @@ def get_mood_streaks() -> Response | tuple[Response, int]:
         return APIResponse.error('Failed to calculate streaks')
 
 
+def _count_moods(mood_ref) -> int | None:
+    """How many mood entries there are, by a count aggregation; None if unknown."""
+    try:
+        result = mood_ref.count().get()
+        try:
+            return int(result[0][0].value)
+        except (IndexError, TypeError, AttributeError):
+            return int(result[0].value)
+    except Exception:
+        return None
+
+
 @mood_bp.route('/weekly-analysis', methods=['GET'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
@@ -1216,11 +1253,20 @@ def get_weekly_analysis() -> Response | tuple[Response, int]:
                 mood_docs = []
 
         if not mood_docs:
+            # Said in Swedish, with how many logs there are in all: someone
+            # with 129 logs was told, in English, to start logging.
+            total_logged = _count_moods(mood_ref)
+            insights = 'Inga humörloggar de senaste 7 dagarna.'
+            if total_logged:
+                insights += f' Du har {total_logged} loggar totalt; logga idag för en ny veckoanalys.'
+            else:
+                insights += ' Logga ditt humör för att få en veckoanalys.'
             return APIResponse.success({
                 'totalMoods': 0,
+                'totalLogged': total_logged,
                 'averageSentiment': 0,
                 'trend': 'stable',
-                'insights': 'Start logging your mood to get personal insights!',
+                'insights': insights,
                 'recentMemories': [],
                 'fallback': True
             })
@@ -1301,7 +1347,6 @@ def get_weekly_analysis() -> Response | tuple[Response, int]:
             'negativePercentage': round((negative_count / total_moods * 100) if total_moods > 0 else 0, 1),
             'neutralPercentage': round((neutral_count / total_moods * 100) if total_moods > 0 else 0, 1),
             'fallback': False,
-            'confidence': 0.85
         })
 
     except Exception as e:
@@ -1424,41 +1469,43 @@ def _generate_weekly_insights(total_moods: int, average_sentiment: float, trend:
     """
 
     if total_moods == 0:
-        return "Start logging your mood daily to get personal insights about your patterns and wellbeing."
+        return "Logga ditt humör varje dag för att få personliga insikter om dina mönster."
 
     insights = []
+    average = round(average_sentiment, 1)
 
     # Overall mood assessment — scores are on a 1-10 scale
     if average_sentiment >= 7.5:
-        insights.append(f"Fantastic! Your average mood this week has been very positive ({round(average_sentiment, 1)}/10).")
+        insights.append(f"Fantastiskt! Ditt snitt den här veckan har varit mycket positivt ({average}/10).")
     elif average_sentiment >= 5.5:
-        insights.append(f"Your average mood has been good ({round(average_sentiment, 1)}/10).")
+        insights.append(f"Ditt snitt den här veckan har varit bra ({average}/10).")
     elif average_sentiment >= 4.0:
-        insights.append(f"Your mood has been relatively neutral this week ({round(average_sentiment, 1)}/10).")
+        insights.append(f"Ditt humör har varit ganska neutralt den här veckan ({average}/10).")
     else:
-        insights.append(f"Your week seems to have been challenging ({round(average_sentiment, 1)}/10). Remember that it's okay to ask for support.")
+        insights.append(f"Veckan verkar ha varit tung ({average}/10). Det är okej att be om stöd.")
 
     # Trend insights
     if trend == 'improving':
-        insights.append("📈 Great job! Your mood is showing a positive trend.")
+        insights.append("📈 Bra jobbat! Ditt humör går uppåt.")
     elif trend == 'declining':
-        insights.append("📉 Your mood has dipped a bit. Take a moment for self-care today.")
+        insights.append("📉 Ditt humör har gått ner lite. Ta en stund för dig själv i dag.")
     else:
-        insights.append("📊 Your mood has been stable.")
+        insights.append("📊 Ditt humör har varit stabilt.")
 
     # Activity insights
     if total_moods >= 7:
-        insights.append(f"🌟 Excellent habit! You've logged {total_moods} times this week.")
+        insights.append(f"🌟 Bra vana! Du har loggat {total_moods} gånger den här veckan.")
     elif total_moods >= 3:
-        insights.append(f"👍 Great start! {total_moods} logs this week. Try logging daily for better insights.")
+        insights.append(f"👍 Bra start! {total_moods} loggar den här veckan. Logga varje dag för tydligare insikter.")
     else:
-        insights.append(f"💡 You've logged {total_moods} time(s). Regular logging helps you understand your patterns.")
+        times = 'gång' if total_moods == 1 else 'gånger'
+        insights.append(f"💡 Du har loggat {total_moods} {times}. Att logga regelbundet hjälper dig att se dina mönster.")
 
     # Positive ratio — total_moods is always > 0 here (early return handles 0)
     positive_ratio = positive_count / total_moods
     if positive_ratio > 0.6:
-        insights.append("😊 The majority of your entries have been positive!")
+        insights.append("😊 De flesta av dina loggar har varit positiva!")
     elif negative_count > positive_count:
-        insights.append("💙 You've had more challenging days. Breathing and meditation can help.")
+        insights.append("💙 Du har haft fler tunga dagar. Andning och meditation kan hjälpa.")
 
     return " ".join(insights)

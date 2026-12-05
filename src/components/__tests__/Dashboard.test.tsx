@@ -253,7 +253,7 @@ describe('WorldClassDashboard', () => {
   test('shows wellness goals when available', () => {
     setupMocks({ stats: { wellnessGoals: ['Hantera stress', 'Bättre sömn'] } });
     renderDashboard();
-    expect(screen.getByText('Dina Wellness-Mål')).toBeInTheDocument();
+    expect(screen.getByText('Dina hälsomål')).toBeInTheDocument();
     expect(screen.getByText('Hantera stress')).toBeInTheDocument();
     expect(screen.getByText('Bättre sömn')).toBeInTheDocument();
   });

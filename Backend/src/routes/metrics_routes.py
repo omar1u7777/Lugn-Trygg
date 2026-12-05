@@ -36,6 +36,9 @@ from src.utils.response_utils import APIResponse
 logger = logging.getLogger(__name__)
 
 # Create blueprint
+# Internal numbers (user counts, queue depths): for admins, not every signed-in user.
+from src.routes.admin_routes import require_admin  # noqa: E402
+
 metrics_bp = Blueprint('metrics', __name__)
 
 # ============================================================================
@@ -204,6 +207,7 @@ def liveness_check():
 
 @metrics_bp.route('/metrics', methods=['GET'])
 @AuthService.jwt_required
+@require_admin
 @rate_limit_by_endpoint
 def prometheus_metrics():
     """
@@ -247,6 +251,7 @@ def prometheus_metrics():
 
 @metrics_bp.route('/metrics/business', methods=['GET'])
 @AuthService.jwt_required
+@require_admin
 @rate_limit_by_endpoint
 def business_metrics():
     """

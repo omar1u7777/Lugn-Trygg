@@ -52,6 +52,7 @@
     "aiSupport": "AI Support",
     "clinicalAssessment": "Clinical Assessment",
     "dailyInsights": "Daily Insights",
+    "analysis": "Analysis & Insights",
     "crisis": "Help and Support",
     "premiumFeatures": "Premium Features",
     "upgradeToPremium": "Upgrade to Premium",
@@ -452,10 +453,16 @@
       "Right to object to processing"
     ],
     "consentTitle": "Consent for processing",
+    "termsOfService": "Terms of service",
+    "termsOfServiceDesc": "I have read and accept the terms of service.",
+    "privacyPolicy": "Privacy policy",
+    "privacyPolicyDesc": "I have read the privacy policy and know how my data is handled.",
     "dataProcessing": "Required data processing",
     "dataProcessingDesc": "Processing of your mood logs and well-being data to provide the app's core functions.",
     "aiAnalysis": "AI analysis",
     "aiAnalysisDesc": "Use of AI to provide personal insights and recommendations based on your data.",
+    "voiceProcessing": "Voice analysis",
+    "voiceProcessingDesc": "Transcribing your voice recordings and analysing them for emotions. Recordings are stored privately and not shared.",
     "storage": "Data storage",
     "storageDesc": "Storage of your data in secure cloud services to ensure access and backup.",
     "marketing": "Marketing",
@@ -463,7 +470,7 @@
     "requiredNote": "* Required to use the app. You can change your preferences at any time in settings.",
     "acceptAndContinue": "Accept and continue",
     "saving": "Saving...",
-    "cancel": "Cancel",
+    "cancel": "Cancel and sign out",
     "requiredConsentError": "You must accept required data processing and storage to use the app.",
     "saveError": "Could not save consent. Please try again."
   },
@@ -892,7 +899,9 @@
     "crisisMind": "💙 Mind: 90101 (24/7)",
     "crisisDisclaimer": "Lugn & Trygg does not replace professional care. Seek help if you're feeling unwell.",
     "voicePremium": "Voice is a Premium feature",
-    "voicePremiumAction": "Voice is a Premium feature — upgrade"
+    "voicePremiumAction": "Voice is a Premium feature — upgrade",
+    "consentRequired": "The AI chat needs your consent to AI analysis.",
+    "changeConsent": "Change consent"
   },
   "voiceRecorder": {
     "title": "🎤 Voice Recording",
@@ -1262,6 +1271,7 @@
     "loginButton": "Sign In",
     "or": "or",
     "googleSignIn": "Continue with Google",
+    "demoButton": "Try the demo (1 click)",
     "noAccount": "Don't have an account?",
     "registerHere": "Register here",
     "goToRegister": "Go to registration page",
@@ -2626,5 +2636,29 @@
       "title": "Referral Hero",
       "description": "Invite 5 friends"
     }
+  },
+  "emergencyContacts": {
+    "title": "Emergency contacts",
+    "intro": "People you want to reach quickly when things are hard. They appear with a call button on the Help and support page.",
+    "notifyIntro": "If you turn on texts for a contact, they get a message with your name if the app detects an acute crisis. It stays off until you choose it.",
+    "loading": "Loading emergency contacts…",
+    "loadError": "Your emergency contacts could not be loaded. Try again later.",
+    "name": "Name",
+    "phone": "Phone number",
+    "relation": "Relation (optional)",
+    "thisContact": "this contact",
+    "notify": "Text {{name}} if the app detects an acute crisis",
+    "remove": "Remove {{name}}",
+    "add": "Add contact",
+    "save": "Save emergency contacts",
+    "saved": "Your emergency contacts are saved.",
+    "saveError": "Your emergency contacts could not be saved. Try again.",
+    "nameError": "Enter a name of at most 60 characters.",
+    "phoneError": "Enter a valid phone number, for example 070-123 45 67.",
+    "relationError": "At most 40 characters.",
+    "mine": "Your emergency contacts",
+    "none": "You have no emergency contacts yet.",
+    "addLink": "Add emergency contacts",
+    "call": "Call {{name}}"
   }
 }

@@ -20,8 +20,25 @@ interface WeeklyAnalysisData {
   fallback?: boolean;
   insights?: string;
   confidence?: number;
+  totalMoods?: number;
+  totalLogged?: number | null;
   recent_memories?: MemoryItem[];
 }
+
+/**
+ * The insight line. A week without logs is worded here, in Swedish, with the
+ * total: the server's text for it was English and told someone with 129 logs
+ * to start logging.
+ */
+const insightsText = (analysis: WeeklyAnalysisData | null): string => {
+  if (analysis?.totalMoods === 0) {
+    const total = analysis.totalLogged;
+    return typeof total === 'number' && total > 0
+      ? `Inga humörloggar de senaste 7 dagarna. Du har ${total} loggar totalt – logga idag för en ny veckoanalys.`
+      : 'Inga humörloggar de senaste 7 dagarna. Logga ditt humör för att få en veckoanalys.';
+  }
+  return analysis?.insights || 'Inga insikter tillgängliga för tillfället.';
+};
 
 const WeeklyAnalysis: React.FC<WeeklyAnalysisProps> = ({ refreshTrigger = 0 }) => {
   const { t } = useTranslation();
@@ -99,7 +116,7 @@ const WeeklyAnalysis: React.FC<WeeklyAnalysisProps> = ({ refreshTrigger = 0 }) =
           {t('dashboard.weeklyMoodAnalysis')}
         </h3>
         <span className="px-3 py-1 rounded-full text-xs font-semibold bg-linear-to-r from-teal-500 to-violet-500 text-white shadow-lg shadow-teal-500/30">
-          AI Powered
+          AI-driven
         </span>
       </div>
 
@@ -152,11 +169,12 @@ const WeeklyAnalysis: React.FC<WeeklyAnalysisProps> = ({ refreshTrigger = 0 }) =
             )}
 
             <p className="text-lg text-indigo-50 leading-relaxed font-light">
-              {analysis?.insights || 'Inga insikter tillgängliga för tillfället.'}
+              {insightsText(analysis)}
             </p>
           </div>
 
-          {analysis?.confidence && !analysis?.fallback && (
+          {/* `confidence && …` printed a lone 0 when the confidence was 0. */}
+          {typeof analysis?.confidence === 'number' && analysis.confidence > 0 && !analysis.fallback && (
             <div className="flex items-center gap-3 pt-4 border-t border-white/10">
               <span className="text-indigo-300/80 text-sm font-medium uppercase tracking-wider">
                 Analysens Träffsäkerhet

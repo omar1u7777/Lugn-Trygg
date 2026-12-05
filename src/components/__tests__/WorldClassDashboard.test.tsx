@@ -232,6 +232,22 @@ describe('WorldClassDashboard', () => {
     expect(screen.queryByTestId('usage-banner')).toBeNull();
   });
 
+  // A new user got the goals dialog on top of the consent dialog and could
+  // not reach "Godkänn". The goals wait until the consent is answered.
+  it('holds the goals dialog back while the consent dialog is open', () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { user_id: 'u1', email: 'test@example.com' }, isConsentModalOpen: true,
+    } as unknown as ReturnType<typeof useAuth>);
+    const { rerender } = render(<WorldClassDashboard userId="u1" />);
+    expect(screen.queryByRole('dialog', { name: 'worldDashboard.wellnessGoalsLabel' })).toBeNull();
+
+    vi.mocked(useAuth).mockReturnValue({
+      user: { user_id: 'u1', email: 'test@example.com' }, isConsentModalOpen: false,
+    } as unknown as ReturnType<typeof useAuth>);
+    rerender(<WorldClassDashboard userId="u1" />);
+    expect(screen.getByRole('dialog', { name: 'worldDashboard.wellnessGoalsLabel' })).toBeTruthy();
+  });
+
   it('shows onboarding modal when no wellness goals and closes on skip', () => {
     render(<WorldClassDashboard userId="u1" />);
 

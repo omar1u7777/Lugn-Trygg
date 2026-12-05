@@ -106,6 +106,40 @@
           ]
         },
         {
+          "name": "Demo Login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/demo-login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "demo-login"
+              ]
+            }
+          },
+          "description": "Sign in to the shared read-only demo account. 404 DEMO_DISABLED unless DEMO_LOGIN_ENABLED is set; the credentials live only on the server.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Demo login is either on or answers DEMO_DISABLED', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 404]);",
+                  "  if (pm.response.code === 404) pm.expect(pm.response.json().error).to.eql('DEMO_DISABLED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Login",
           "request": {
             "method": "POST",

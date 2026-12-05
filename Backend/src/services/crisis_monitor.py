@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
+from flask import request
+
 # Flask-SocketIO integration
 try:
     from flask_socketio import SocketIO, emit, join_room, leave_room
@@ -59,17 +61,30 @@ class CrisisMonitorWebSocket:
             logger.warning("SocketIO not available, skipping handler registration")
             return
 
+        # Which user each connection was authenticated as, and which
+        # connection each session belongs to. The client names neither.
+        sid_users: dict[str, str] = {}
+        session_sids: dict[str, str] = {}
+
         @self.socketio.on('connect', namespace='/crisis-monitor')
         def handle_connect():
-            logger.info(f"Client connected to crisis monitor: {asyncio.current_task()}")
+            from src.services.auth_service import AuthService
+
+            token = request.args.get('token') or (request.headers.get('Authorization') or '').replace('Bearer ', '')
+            user_id, error = AuthService.verify_token(token) if token else (None, 'Missing token')
+            if error or not user_id:
+                return False
+            sid_users[request.sid] = user_id
+            return None
 
         @self.socketio.on('start_session', namespace='/crisis-monitor')
         def handle_start_session(data):
-            user_id = data.get('user_id')
-            session_id = data.get('session_id')
+            user_id = sid_users.get(request.sid)
+            session_id = (data or {}).get('session_id')
 
-            if user_id and session_id:
+            if user_id and session_id and session_id not in session_sids:
                 self._start_session(user_id, session_id)
+                session_sids[session_id] = request.sid
                 join_room(session_id)
                 emit('session_started', {'status': 'monitoring_active'})
 
@@ -78,7 +93,7 @@ class CrisisMonitorWebSocket:
             session_id = data.get('session_id')
             message = data.get('message')
 
-            if session_id and message:
+            if session_id and message and session_sids.get(session_id) == request.sid:
                 # Flask-SocketIO's async_mode='threading' runs this handler in
                 # a plain OS thread with no running asyncio event loop, so
                 # asyncio.create_task() here would raise "no running event
@@ -98,8 +113,10 @@ class CrisisMonitorWebSocket:
 
         @self.socketio.on('disconnect', namespace='/crisis-monitor')
         def handle_disconnect():
-            # Clean up session
-            for session_id, _context in list(self.active_sessions.items()):
+            # End this connection's sessions, and only those.
+            sid_users.pop(request.sid, None)
+            for session_id in [sid for sid, owner in session_sids.items() if owner == request.sid]:
+                del session_sids[session_id]
                 leave_room(session_id)
                 self._end_session(session_id)
 

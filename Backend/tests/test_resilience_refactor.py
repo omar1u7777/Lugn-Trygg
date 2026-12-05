@@ -1008,7 +1008,17 @@ class TestTwoFactorPendingToken:
 # 9. Consent enforcement decorator
 # ---------------------------------------------------------------------------
 
+@pytest.mark.real_consent
 class TestConsentEnforcement:
+    @pytest.fixture(autouse=True)
+    def _restore_check_consent(self):
+        # The helper below swaps check_consent on the shared instance; put it
+        # back so later tests see the real method.
+        from src.services.consent_service import consent_service
+        original = consent_service.check_consent
+        yield
+        consent_service.check_consent = original
+
     def _make_app_and_view(self, consent_status, strict=False, raise_err=False):
         from flask import Flask, g
 
@@ -1772,7 +1782,8 @@ class TestPurgeUserDataCompleteness:
         fake_db = self._fake_db(hit)
         with patch.object(pr, "db", fake_db), \
                 patch.object(pr, "auth", None), \
-                patch.object(pr, "audit_log"):
+                patch.object(pr, "audit_log"), \
+                patch.object(pr, "delete_user_files", return_value=0):
             pr.purge_user_data("user-abcdef123456")
 
         for expected in (
@@ -1816,7 +1827,8 @@ class TestPurgeUserDataCompleteness:
         fake_db.collection.side_effect = lambda name: FakeCollection(name)
         with patch.object(pr, "db", fake_db), \
                 patch.object(pr, "auth", None), \
-                patch.object(pr, "audit_log"):
+                patch.object(pr, "audit_log"), \
+                patch.object(pr, "delete_user_files", return_value=0):
             pr.purge_user_data("user-abcdef123456")
 
         assert "webauthn_challenges" in checked_docs
@@ -1891,7 +1903,8 @@ class TestPurgeUserDataCompleteness:
         fake_db.collection.side_effect = lambda name: FakeCollection(name)
         with patch.object(pr, "db", fake_db), \
                 patch.object(pr, "auth", None), \
-                patch.object(pr, "audit_log"):
+                patch.object(pr, "audit_log"), \
+                patch.object(pr, "delete_user_files", return_value=0):
             pr.purge_user_data("user-abcdef123456")
 
         assert "fitbit" in deleted_subcollections

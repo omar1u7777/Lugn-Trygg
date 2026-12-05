@@ -3,9 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from "react-router-dom";
 import { ArrowRightStartOnRectangleIcon } from '@heroicons/react/24/outline';
 import { logger } from '../../utils/logger';
-import { loginUser, api } from "../../api/index";
+import { loginUser, loginDemo, api } from "../../api/index";
 import { isTwoFactorRequired, verifyTwoFactor } from "../../api/auth";
 import { API_ENDPOINTS } from "../../api/constants";
+import { isDemoLoginEnabled } from "../../config/env";
 import { useAuth } from "../../contexts/AuthContext";
 import { loadFirebaseAuthBundle } from "../../services/lazyFirebase";
 import ForgotPassword from "./ForgotPassword";
@@ -21,6 +22,8 @@ import { extractErrorMessage as extractApiErrorMessage } from '../../api/errorMe
 // ScreenReaderAnnouncer removed — announcements handled by useAccessibility hook
 
 // Constants for messages and strings
+const DEMO_UNAVAILABLE = 'Demon är inte tillgänglig just nu. Försök igen senare.';
+
 const MESSAGES = {
   LOGIN_SUCCESS: "Inloggning lyckades",
   LOGIN_FAILED: "Inloggning misslyckades",
@@ -192,6 +195,30 @@ const LoginForm = () => {
       const errorMessage = extractErrorMessage(err);
       setError(errorMessage);
       announceToScreenReader(`${MESSAGES.LOGIN_FAILED}: ${errorMessage}`, "assertive");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    if (loading) return;
+    setLoading(true);
+    setError("");
+    setValidationErrors({});
+    announceToScreenReader(MESSAGES.LOGGING_IN, "polite");
+    try {
+      const data = await loginDemo();
+      login(data.accessToken, {
+        user_id: data.userId,
+        email: data.user.email,
+        name: data.user.name,
+        demo: true,
+      });
+      announceToScreenReader(MESSAGES.LOGIN_SUCCESS, "polite");
+    } catch (err: unknown) {
+      logger.error('Demo login failed:', err);
+      setError(DEMO_UNAVAILABLE);
+      announceToScreenReader(`${MESSAGES.LOGIN_FAILED}: ${DEMO_UNAVAILABLE}`, "assertive");
     } finally {
       setLoading(false);
     }
@@ -428,6 +455,20 @@ const LoginForm = () => {
           </svg>
           {t('loginForm.googleSignIn', 'Fortsätt med Google')}
         </Button>
+
+        {isDemoLoginEnabled() && (
+          <Button
+            variant="ghost"
+            size="lg"
+            fullWidth
+            onClick={handleDemoLogin}
+            disabled={loading}
+            data-testid="login-demo-button"
+            className="mt-3 min-h-[46px] sm:min-h-[50px]"
+          >
+            {t('loginForm.demoButton', 'Testa demo (1-klick)')}
+          </Button>
+        )}
 
         <div className="flex flex-col gap-3 sm:gap-4 text-center mt-6 sm:mt-8">
           <Typography variant="body2" color="text.secondary" className="text-sm sm:text-base">

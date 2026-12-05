@@ -240,7 +240,7 @@ const JournalHub: React.FC = () => {
               <span role="img" aria-label="Zen" className="text-xl">🧘</span>
             </div>
             <div>
-              <h2 className="text-lg font-bold text-stone-800 dark:text-stone-200">Zen Mode</h2>
+              <h2 className="text-lg font-bold text-stone-800 dark:text-stone-200">Zenläge</h2>
               <p className="text-xs text-stone-500">Fokusera på dina tankar</p>
             </div>
           </div>
@@ -278,7 +278,7 @@ const JournalHub: React.FC = () => {
                     className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold shadow-lg shadow-indigo-500/30 transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
                   >
                     <BookOpenIcon className="w-5 h-5" />
-                    Skriv i Zen Mode
+                    Skriv i zenläge
                   </button>
                   {/* "Visa Historik" sat here, opening the Historik tab that is
                       a hand's width below (UI audit Dup-7). Zen Mode stays: it
@@ -291,7 +291,7 @@ const JournalHub: React.FC = () => {
                 <div className="relative transform rotate-3 hover:rotate-0 transition-transform duration-700">
                   <OptimizedImage
                     src={JOURNAL_HERO_IMAGE_ID}
-                    alt="Digital Journaling"
+                    alt="Digital dagbok"
                     width={520}
                     height={420}
                     priority

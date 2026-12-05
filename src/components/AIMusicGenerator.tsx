@@ -1,3 +1,4 @@
+import { isSwedishLanguage } from '../i18n/language';
 import React, {
   useCallback,
   useEffect,
@@ -89,7 +90,7 @@ async function fetchAudioBlob(url: string): Promise<string> {
 
 export const AIMusicGenerator: React.FC = () => {
   const { t, i18n } = useTranslation();
-  const sv = i18n.language === 'sv';
+  const sv = isSwedishLanguage(i18n.language);
 
   // — Soundscape catalogue
   const [soundscapes, setSoundscapes] = useState<Soundscape[]>([]);

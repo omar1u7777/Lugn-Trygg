@@ -124,7 +124,6 @@ ALLOWED_FILE_EXTENSIONS = {
 }
 
 # Encryption Settings
-ENCRYPTION_KEY = os.getenv('ENCRYPTION_KEY')
 HIPAA_ENCRYPTION_KEY = os.getenv('HIPAA_ENCRYPTION_KEY')
 
 # Audit Logging Settings
@@ -217,8 +216,6 @@ def validate_security_config() -> list[str]:
         issues.append("JWT_SECRET_KEY saknas")
     if not JWT_REFRESH_SECRET_KEY:
         issues.append("JWT_REFRESH_SECRET_KEY saknas")
-    if not ENCRYPTION_KEY:
-        issues.append("ENCRYPTION_KEY saknas")
 
     # Check password policy
     if PASSWORD_MIN_LENGTH < 8:

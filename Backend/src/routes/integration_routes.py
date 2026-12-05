@@ -133,8 +133,9 @@ def oauth_authorize(provider):
         # Check if OAuth is configured
         if not oauth_service.validate_config(provider_clean):
             return APIResponse.error(
-                message=f'OAuth not configured for {provider_clean}. Please configure OAuth credentials in .env file',
-                error_code='SERVICE_UNAVAILABLE',
+                message=f'OAuth not configured for {provider_clean}',
+                # A code the app can act on: it shows a labelled demo sync.
+                error_code='OAUTH_NOT_CONFIGURED',
                 status_code=503
             )
 

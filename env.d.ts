@@ -15,6 +15,7 @@ interface ImportMetaEnv extends Readonly<Record<string, string | undefined>> {
 
   //  Firebase Analytics (valfritt)
   readonly VITE_FIREBASE_MEASUREMENT_ID?: string; //  Google Analytics ID, används om aktiverat
+  readonly VITE_DEMO_LOGIN_ENABLED?: string; //  "true" visar "Testa demo" på inloggningssidan
 
   //  Miljö (Development, Staging, Production)
   readonly VITE_ENVIRONMENT: "development" | "staging" | "production"; //  Indikerar vilken miljö som körs

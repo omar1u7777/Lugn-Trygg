@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from src.firebase_config import db
 from src.services.audit_service import audit_log
 from src.utils.log_ref import log_ref
+from src.utils.telemetry import telemetry
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +66,18 @@ def escalate_if_in_crisis(user_id: str, text: str, source: str, mood_score: floa
         _record_alert(user_id, source, assessment, snippet, mood_score)
         _enqueue(user_id, source, assessment, snippet)
         return assessment.overall_risk_level
-    except Exception:
+    except Exception as error:
+        # Not the same as "no risk". There was a signal (crisis words or a
+        # very low score) and it could not be assessed, so nothing was
+        # escalated: a person has to look at this one.
         logger.exception("Crisis detection failed for a %s (non-blocking)", source)
+        telemetry.critical(
+            "crisis_assessment_failed",
+            "A crisis signal could not be assessed; nothing was escalated",
+            user_id=user_id,
+            source=source,
+            error=type(error).__name__,
+        )
         return None
 
 

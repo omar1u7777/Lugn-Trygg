@@ -19,7 +19,14 @@ from src.firebase_config import auth, db
 from src.services.audit_service import audit_log
 from src.services.auth_service import AuthService
 from src.services.rate_limiting import rate_limit_by_endpoint
+from src.utils.account_status import clear_account_closed, mark_account_closed
 from src.utils.response_utils import APIResponse
+
+
+def verify_current_password(email: str, password: str) -> bool:
+    # Imported here: auth_routes imports this module's blueprint siblings.
+    from src.routes.auth_routes import verify_current_password as verify
+    return verify(email, password)
 
 firebase_storage = getattr(_firebase_config, 'firebase_storage', None)
 
@@ -345,10 +352,30 @@ def delete_user_data(user_id: str):
                 "CONFIRMATION_REQUIRED"
             )
 
+        # The same proof the account-closing route asks for. This route erases
+        # at once, with no grace period, so a signed-in token alone (a phone
+        # left unlocked, a stolen token) must not be enough.
+        password = ((request.get_json(silent=True) or {}).get('password') or '').strip()
+        if not password:
+            return APIResponse.bad_request("Password is required", "PASSWORD_REQUIRED")
+        user, identity_error = AuthService.verify_user_identity(user_id)
+        if identity_error or not user or not verify_current_password(user.email, password):
+            audit_log('data_deletion_failed', user_id, {'reason': 'invalid_password'})
+            return APIResponse.unauthorized('Current password is incorrect')
+
         if db is None:
             return APIResponse.error("Database connection missing", "DB_ERROR", 503)
 
-        deletion_summary = purge_user_data(user_id)
+        mark_account_closed(user_id)
+        AuthService.revoke_all_sessions(user_id, reason='account_erased')
+
+        try:
+            deletion_summary = purge_user_data(user_id)
+        except Exception:
+            # Not erased: let the person sign in again and retry, instead of
+            # refusing their tokens for the rest of their lifetime.
+            clear_account_closed(user_id)
+            raise
 
         return APIResponse.success({
             'summary': deletion_summary
@@ -359,22 +386,31 @@ def delete_user_data(user_id: str):
         return APIResponse.error("An internal error occurred during data deletion")
 
 
-def delete_user_files(user_id: str) -> int:
-    """Delete every file in the bucket under users/{user_id}/. Returns the count.
+# Where a person's files are kept in the bucket: voice logs, and the photos
+# and recordings of their memories. The trailing slash matters: without it the
+# prefix for user-1 also matches user-10.
+USER_FILE_PREFIXES = ('users/{user_id}/', 'memories/{user_id}/')
 
-    The trailing slash matters: without it the prefix for user-1 also matches
-    user-10. Raises what the bucket raises, so the caller can stop before it
-    has deleted anything else.
+
+def _storage():
+    """The storage module the upload routes use. Raises if it cannot be had."""
+    from firebase_admin import storage
+    return storage
+
+
+def delete_user_files(user_id: str) -> int:
+    """Delete every file the person has in the bucket. Returns the count.
+
+    Raises what the bucket raises, including when it cannot be reached at
+    all: "could not look" is not "no files", and the caller must be able to
+    stop before it has deleted anything else.
     """
-    # Firebase is initialised lazily, so the module-level name can still be
-    # None from import time: ask the config module again.
-    storage = firebase_storage or getattr(_firebase_config, 'firebase_storage', None)
-    if storage is None:
-        return 0
+    bucket = _storage().bucket()
     deleted = 0
-    for blob in storage.bucket().list_blobs(prefix=f"users/{user_id}/"):
-        blob.delete()
-        deleted += 1
+    for prefix in USER_FILE_PREFIXES:
+        for blob in bucket.list_blobs(prefix=prefix.format(user_id=user_id)):
+            blob.delete()
+            deleted += 1
     return deleted
 
 
@@ -641,6 +677,9 @@ def purge_user_data(user_id: str) -> dict[str, Any]:
     _delete_filtered('referral_invitations', 'referrer_id')
     _delete_filtered('referral_history', 'referrer_id')
     _delete_filtered('reward_redemptions', 'user_id')
+    _delete_filtered('proactive_interventions', 'user_id')
+    # Snippets of the person's conversations kept for retrieval.
+    _delete_filtered('vector_store', 'metadata.user_id')
 
     # webauthn_challenges and user_devices are keyed by document ID == user_id
     # (not a filterable field), same pattern as subscriptions/cbt_progress
@@ -668,33 +707,45 @@ def purge_user_data(user_id: str) -> dict[str, Any]:
     # Both must be purged; Firestore does not cascade-delete subcollections
     # when their parent document is deleted, so provider subcollections are
     # enumerated and cleared explicitly.
-    try:
-        health_parent_ref = db.collection('health_data').document(user_id)
-        for provider_collection in health_parent_ref.collections():
-            deleted_provider_docs = _delete_collection(provider_collection, batch_size=50)
-            if deleted_provider_docs:
-                deletion_summary['deletedCollections'].append({
-                    'collection': f'health_data/{provider_collection.id}',
-                    'count': deleted_provider_docs
-                })
-        if health_parent_ref.get().exists:
-            health_parent_ref.delete()
-    except Exception as health_err:
-        logger.warning(f"  ⚠️  Failed to delete health_data subcollections for user {user_id[:8]}: {health_err}")
+    # A failure here stops the purge: the profile is still there, so the
+    # account stays findable and the erasure can be run again.
+    health_parent_ref = db.collection('health_data').document(user_id)
+    for provider_collection in health_parent_ref.collections():
+        deleted_provider_docs = _delete_collection(provider_collection, batch_size=50)
+        if deleted_provider_docs:
+            deletion_summary['deletedCollections'].append({
+                'collection': f'health_data/{provider_collection.id}',
+                'count': deleted_provider_docs
+            })
+    if health_parent_ref.get().exists:
+        health_parent_ref.delete()
     _delete_filtered('health_data', 'user_id')
 
-    # 20. Delete User Profile (LAST, unconditionally — must not depend on any
-    # prior collection having had data)
-    db.collection('users').document(user_id).delete()
-    logger.info("  ✓ Deleted user profile")
+    # Everything else kept under the profile. Firestore does not delete a
+    # document's subcollections with it, and the list above is only what was
+    # known when it was written: voice history, PHQ-9/GAD-7 results, session
+    # summaries, stories, forecasts and more were being left behind.
+    user_ref = db.collection('users').document(user_id)
+    for subcollection in user_ref.collections():
+        deleted_docs = _delete_collection(subcollection, batch_size=50)
+        if deleted_docs:
+            deletion_summary['deletedCollections'].append({
+                'collection': f'users/{subcollection.id}', 'count': deleted_docs
+            })
 
-    # 21. Delete Firebase Auth Account
-    try:
-        if auth is not None:
+    # The sign-in record, then the profile. In that order, and without
+    # swallowing a failure: if the sign-in record cannot be deleted the
+    # profile is still there to find the account by on the next attempt.
+    if auth is not None:
+        try:
             auth.delete_user(user_id)
             logger.info("  ✓ Deleted Firebase Auth account")
-    except Exception as auth_error:
-        logger.error(f"  ⚠️  Failed to delete Firebase Auth: {auth_error}")
+        except Exception as auth_error:
+            if type(auth_error).__name__ != 'UserNotFoundError':
+                raise
+
+    user_ref.delete()
+    logger.info("  ✓ Deleted user profile")
 
     # Log audit event
     audit_log('account_permanently_deleted', user_id, deletion_summary)

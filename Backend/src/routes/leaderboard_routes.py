@@ -159,6 +159,38 @@ def get_streak_leaderboard():
         return APIResponse.error('Failed to load leaderboard')
 
 
+def _count(query) -> int:
+    result = query.count().get()
+    try:
+        return int(result[0][0].value)
+    except (IndexError, TypeError, AttributeError):
+        return int(result[0].value)
+
+
+@leaderboard_bp.route('/community-size', methods=['GET'])
+@AuthService.jwt_required
+@rate_limit_by_endpoint
+def get_community_size():
+    """How many open accounts there are.
+
+    /social showed the length of the XP top list, which is at most 20, as the
+    number of community members. A count aggregation reads no documents.
+    Unknown (None) rather than a guess when the count cannot be made.
+    """
+    try:
+        if db is None:
+            return APIResponse.success(data={'members': None})
+        # Every account minus the closed ones: an account registered without
+        # an is_active field is still a member.
+        users = db.collection('users')
+        total = _count(users)
+        closed = _count(users.where(filter=FieldFilter('is_active', '==', False)))
+        return APIResponse.success(data={'members': max(total - closed, 0)})
+    except Exception:
+        logger.warning("Community size could not be counted")
+        return APIResponse.success(data={'members': None})
+
+
 @leaderboard_bp.route('/moods', methods=['GET'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
@@ -184,13 +216,14 @@ def get_mood_leaderboard():
             if mood_count <= 0:
                 continue
 
+            # How often someone logs is the ranking. How they feel is theirs:
+            # no average mood, and no user id to look anyone up by.
             leaderboard.append({
                 'rank': rank,
-                'userId': doc.id,
                 'displayName': public_alias(doc.id),
                 'moodCount': mood_count,
-                'averageMood': round(user_data.get('average_mood', 5), 1),
-                'avatar': user_data.get('avatar_emoji', '📊')
+                'avatar': user_data.get('avatar_emoji', '📊'),
+                'isCurrentUser': doc.id == g.get('user_id'),
             })
             rank += 1
 

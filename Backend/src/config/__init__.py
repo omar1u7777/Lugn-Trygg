@@ -197,38 +197,6 @@ STRIPE_PRICE_ENTERPRISE = get_env_variable("STRIPE_PRICE_ENTERPRISE", "price_ent
 STRIPE_PRICE_CBT_MODULE = get_env_variable("STRIPE_PRICE_CBT_MODULE", "price_cbt_module", required=False)
 STRIPE_WEBHOOK_SECRET = get_env_variable("STRIPE_WEBHOOK_SECRET", "", hide_value=True)
 
-ENCRYPTION_KEY = get_env_variable("ENCRYPTION_KEY", required=False, hide_value=True)
-
-# [C4] Enforce ENCRYPTION_KEY in production — must be present and not a placeholder
-if _is_production:
-    if not ENCRYPTION_KEY:
-        logger.critical(
-            "[C4] ENCRYPTION_KEY is not set in production. "
-            "Encrypted journal and memory data cannot be read or stored safely. "
-            "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(32))\" "
-            "and set the same value as VITE_ENCRYPTION_KEY in the frontend."
-        )
-        raise ValueError(
-            "[C4] ENCRYPTION_KEY must be set in production. "
-            "Set it in Backend/.env and set VITE_ENCRYPTION_KEY to the same value in the frontend .env."
-        )
-    _ENC_WEAK = (
-        "your-encryption-key",
-        "change-me",
-        "changeme",
-        "placeholder",
-        "example-key",
-        "insert-your",
-    )
-    for _p in _ENC_WEAK:
-        if _p in ENCRYPTION_KEY.lower():
-            raise ValueError(
-                f"[C4] ENCRYPTION_KEY contains a known placeholder ('{_p}'). "
-                "Generate: python -c \"import secrets; print(secrets.token_urlsafe(32))\""
-            )
-    if len(ENCRYPTION_KEY) < 32:
-        raise ValueError("[C4] ENCRYPTION_KEY must be at least 32 characters in production.")
-
 _is_prod_for_frontend = os.getenv("FLASK_ENV", "production") == "production" and not DEBUG
 _raw_frontend_url = get_env_variable(
     "FRONTEND_URL",
@@ -373,7 +341,6 @@ class Config:
         self.STRIPE_PRICE_ENTERPRISE = STRIPE_PRICE_ENTERPRISE
         self.STRIPE_PRICE_CBT_MODULE = STRIPE_PRICE_CBT_MODULE
         self.STRIPE_WEBHOOK_SECRET = STRIPE_WEBHOOK_SECRET
-        self.ENCRYPTION_KEY = ENCRYPTION_KEY
         self.GOOGLE_CLIENT_ID = GOOGLE_CLIENT_ID
         self.CORS_ALLOWED_ORIGINS = CORS_ALLOWED_ORIGINS
         self.CSP_DIRECTIVES = CSP_DIRECTIVES
@@ -416,10 +383,6 @@ def validate_security_config() -> list[str]:
         issues.append("JWT_REFRESH_SECRET_KEY saknas eller är för kort")
 
     if _is_production:
-        if not ENCRYPTION_KEY:
-            issues.append("ENCRYPTION_KEY saknas i produktion")
-        elif len(ENCRYPTION_KEY) < 32:
-            issues.append("ENCRYPTION_KEY är för kort i produktion")
 
         _furl = FRONTEND_URL.strip()
         if not _furl or "localhost" in _furl or "127.0.0.1" in _furl or not _furl.startswith("https://"):

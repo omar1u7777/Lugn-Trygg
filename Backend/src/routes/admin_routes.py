@@ -483,7 +483,7 @@ def resolve_report(report_id: str) -> Response | tuple[Response, int]:
         notes = input_sanitizer.sanitize(raw_notes, content_type='text', max_length=1000) if raw_notes else ''
         content_type = data.get('content_type') or None
         content_id = data.get('content_id') or None
-        allowed_content_types = {'memories', 'journal_entries', 'chat_sessions', 'moods', 'comments'}
+        allowed_content_types = {'memories', 'journal_entries', 'chat_sessions', 'moods', 'comments', 'peer_chat_messages'}
 
         if action not in ['dismiss', 'remove_content', 'warn_user', 'ban_user']:
             return APIResponse.bad_request('Invalid action')

@@ -146,12 +146,12 @@ describe('MoodList Component', () => {
     }, { timeout: 3000 });
     
     // Click delete button (🗑️ emoji)
-    const deleteButton = screen.getAllByLabelText(/Radera detta humör/i)[0];
+    const deleteButton = screen.getAllByLabelText(/^Ta bort humörloggen från/)[0];
     fireEvent.click(deleteButton);
     
     // Should show confirmation modal
-    expect(screen.getByText(/Radera humör/i)).toBeInTheDocument();
-    expect(screen.getByText(/Är du säker/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ta bort humörloggen\?/)).toBeInTheDocument();
+    expect(screen.getByText(/Det går inte att ångra/)).toBeInTheDocument();
   });
 
   test('displays statistics correctly', async () => {
@@ -278,15 +278,15 @@ describe('MoodList - additional branch coverage', () => {
     renderMoodList();
     await waitFor(() => screen.getByText('Glad'));
 
-    const deleteButtons = screen.getAllByLabelText(/Radera detta humör/i);
+    const deleteButtons = screen.getAllByLabelText(/^Ta bort humörloggen från/);
     fireEvent.click(deleteButtons[0]);
 
-    await waitFor(() => screen.getByText(/Är du säker/i));
+    await waitFor(() => screen.getByText(/Det går inte att ångra/));
 
     const cancelBtn = screen.getByText(/Avbryt/i);
     fireEvent.click(cancelBtn);
 
-    expect(screen.queryByText(/Är du säker/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Det går inte att ångra/)).not.toBeInTheDocument();
   });
 
   test('mood without sentiment defaults to NEUTRAL display', async () => {

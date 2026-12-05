@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { isAvailableOffline } from "./utils/offlineRoutes";
 import { useEffect, useState, Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import ProtectedRoute from "./components/Layout/ProtectedRoute";
@@ -61,6 +62,7 @@ const renderRouteElement = (route: RouteDefinition) => {
 
 function App() {
     const { t, i18n } = useTranslation();
+    const location = useLocation();
     // CRITICAL FIX: Use lazy initializer to prevent TDZ errors
     const [offlineMode, setOfflineMode] = useState<boolean>(() => {
         if (typeof navigator !== 'undefined') {
@@ -94,7 +96,7 @@ function App() {
         };
     }, []);
 
-    if (offlineMode) {
+    if (offlineMode && !isAvailableOffline(location.pathname)) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-800 px-4">
                 <div className="text-center max-w-md mx-auto">
@@ -146,6 +148,14 @@ function App() {
 
                     {/* Redirect old /voice-chat to unified /ai-chat */}
                     <Route path="/voice-chat" element={<Navigate to="/ai-chat" replace />} />
+                    {/* The analysis pages are tabs of /analys now; old links land on their tab. */}
+                    <Route path="/daily-insights" element={<Navigate to="/analys?flik=dagliga" replace />} />
+                    <Route path="/insights" element={<Navigate to="/analys" replace />} />
+                    <Route path="/weekly-analysis" element={<Navigate to="/analys?flik=vecka" replace />} />
+                    <Route path="/analytics" element={<Navigate to="/analys?flik=humor" replace />} />
+                    <Route path="/mood/forecast" element={<Navigate to="/analys?flik=prognos" replace />} />
+                    {/* Was the same mood logger as /mood-basic, without the recent logs. */}
+                    <Route path="/mood/advanced" element={<Navigate to="/mood-basic" replace />} />
                     {/* /settings was a 404 that people typed or followed (UI audit N-3, N-5). */}
                     <Route path="/settings" element={<Navigate to="/profile?tab=appearance" replace />} />
                     {/* The terms and the privacy policy, open to someone who has no

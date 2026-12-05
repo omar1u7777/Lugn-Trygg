@@ -106,4 +106,18 @@ describe('MoodForecastView', () => {
     expect(await screen.findByText('Prognosen är inte tillgänglig just nu. Försök igen senare.')).toBeInTheDocument();
     expect(screen.queryByText(/NaN/)).toBeNull();
   });
+
+  // The page showed the forecast's mean on -1..1 as "Genomsnittligt humör
+  // +0.10", next to pages that show the logged average on 1-10. It is a
+  // forecast, on 1-10, and says so.
+  it('shows the forecast mean on the 1-10 scale, named as a forecast', async () => {
+    get.mockResolvedValue(answer('score_trend', [day(1, 0.1), day(2, 0.1), day(3, 0.1)]));
+
+    render(<MoodForecastView />);
+
+    expect(await screen.findByText('Förutspått snitt')).toBeInTheDocument();
+    expect(screen.getByText('6.0/10')).toBeInTheDocument();
+    expect(screen.queryByText('Genomsnittligt humör')).toBeNull();
+  });
 });
+

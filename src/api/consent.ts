@@ -3,7 +3,7 @@
  * Handles user consent for GDPR compliance
  */
 
-import { api } from './client';
+import { api, unwrapApiResponse } from './client';
 import { API_ENDPOINTS } from './constants';
 
 // Backend consent types
@@ -97,10 +97,8 @@ export async function grantBulkConsents(
  * Get all consent records for current user
  */
 export async function getUserConsents(): Promise<UserConsents> {
-  const response = await api.get<UserConsents>(
-    API_ENDPOINTS.CONSENT.BASE
-  );
-  return response.data;
+  const response = await api.get(API_ENDPOINTS.CONSENT.BASE);
+  return unwrapApiResponse<UserConsents>(response.data);
 }
 
 /**
@@ -163,8 +161,12 @@ export function mapFrontendConsentsToBackend(frontendConsents: {
   marketing: boolean;
   termsOfService?: boolean;
   privacyPolicy?: boolean;
+  voiceProcessing?: boolean;
 }): BulkConsentRequest {
   return {
+    ...(frontendConsents.voiceProcessing === undefined
+      ? {}
+      : { voice_processing_consent: frontendConsents.voiceProcessing }),
     data_processing_consent: frontendConsents.dataProcessing || frontendConsents.storage,
     ai_analysis_consent: frontendConsents.aiAnalysis,
     marketing_consent: frontendConsents.marketing,

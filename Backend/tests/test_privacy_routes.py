@@ -66,10 +66,16 @@ def test_delete_user_data_executes_full_cleanup(client, auth_csrf_headers, mock_
     mocker.patch('src.routes.privacy_routes._delete_collection', return_value=0)
     mocker.patch('src.services.audit_service.audit_log')
     mock_db.collection('users').document(TEST_USER_ID).get.return_value = MagicMock(exists=True, to_dict=lambda: {})
+    mocker.patch('src.routes.privacy_routes.AuthService.verify_user_identity',
+                 return_value=(MagicMock(email='t@t.com'), None))
+    mocker.patch('src.routes.privacy_routes.verify_current_password', return_value=True)
+    mocker.patch('src.routes.privacy_routes.delete_user_files', return_value=0)
+    mocker.patch('src.routes.privacy_routes.AuthService.revoke_all_sessions', return_value=(True, None))
 
     response = client.delete(
         f'/api/privacy/delete/{TEST_USER_ID}?confirm=delete%20my%20data',
         headers=auth_csrf_headers,
+        json={'password': 'pass'},
     )
 
     assert response.status_code == 200

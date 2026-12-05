@@ -16,6 +16,7 @@ export type User = {
   avatarUrl?: string;         // 🔹 (Valfritt) Profilbilds-URL
   isActive?: boolean;         // 🔹 Aktivt konto (default: true)
   twoFactorEnabled?: boolean; // 🔹 Tvåfaktorsautentisering aktiverad
+  demo?: boolean;             // 🔹 Det delade, skrivskyddade demokontot
   lastLogin?: Date | string | undefined;  // 🔹 Senaste inloggning - kan vara undefined
   streak?: number;            // 🔹 (Valfritt) Antal dagar i följd
   goals?: string[];           // 🔹 (Valfritt) Användarens mål
@@ -77,4 +78,8 @@ export type AuthContextProps = {
   login: (accessToken: string, emailOrUser: string | User, userId?: string) => Promise<void>;
   logout: () => Promise<void>;
   isInitialized?: boolean;
+  /** Opens the consent dialog, e.g. after the server refused for lack of consent. */
+  openConsentModal?: () => void;
+  /** True while the consent dialog is shown; other dialogs wait for it. */
+  isConsentModalOpen?: boolean;
 };

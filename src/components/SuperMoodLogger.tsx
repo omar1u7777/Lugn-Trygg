@@ -9,6 +9,7 @@
  */
 
 import React, { useCallback, useRef, useState, useEffect, useMemo } from 'react';
+import { formatMoodTimestamp, normalizedScore } from '../features/mood/moodStats';
 import { queryClient } from '../contexts/queryClient';
 import { useTranslation } from 'react-i18next';
 import {
@@ -271,7 +272,9 @@ export const SuperMoodLogger: React.FC<SuperMoodLoggerProps> = ({
             return null;
           }
 
-          const score = mood.score || mood.sentiment_score || 5;
+          // The shared rule: an older entry's sentiment-scale score is
+          // converted, not shown as "0.6/10".
+          const score = normalizedScore(mood as Record<string, unknown>) ?? 5;
           // Always derive display label from score for consistency.
           // Old entries may have incorrect mood_text (e.g., "neutral" for all scores).
           const moodText = getMoodLabel(score);
@@ -877,7 +880,7 @@ export const SuperMoodLogger: React.FC<SuperMoodLoggerProps> = ({
                                   {mood.score}/10
                                 </span>
                                 <span className="text-[10px] text-gray-500 dark:text-gray-400 shrink-0">
-                                  {mood.timestamp.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
+                                  {formatMoodTimestamp(mood.timestamp)}
                                 </span>
                               </div>
                               {mood.note && (
@@ -910,11 +913,11 @@ export const SuperMoodLogger: React.FC<SuperMoodLoggerProps> = ({
                             <button
                               type="button"
                               onClick={() => handleDeleteMood(mood.id!)}
-                              className="shrink-0 flex items-center justify-center min-w-[44px] min-h-[44px] text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors rounded-sm"
-                              aria-label={t('moodLogger.delete', 'Radera')}
-                              title={t('moodLogger.delete', 'Radera')}
+                              className="shrink-0 flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-2 text-xs text-gray-500 hover:text-red-600 dark:text-gray-400 dark:hover:text-red-400 transition-colors rounded-sm"
+                              aria-label={`${t('moodLogger.delete', 'Ta bort')} ${formatMoodTimestamp(mood.timestamp)}`}
                             >
-                              <TrashIcon className="w-3.5 h-3.5" />
+                              <TrashIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                              {t('moodLogger.delete', 'Ta bort')}
                             </button>
                           </div>
                         </div>

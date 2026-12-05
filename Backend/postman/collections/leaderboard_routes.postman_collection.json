@@ -458,10 +458,40 @@
                   "  if (data.leaderboard.length > 0) {",
                   "    pm.test('Entry has mood fields', () => {",
                   "      pm.expect(data.leaderboard[0]).to.have.property('moodCount');",
-                  "      pm.expect(data.leaderboard[0]).to.have.property('averageMood');",
+                  "      pm.expect(data.leaderboard[0]).to.not.have.property('averageMood');",
+                  "      pm.expect(data.leaderboard[0]).to.not.have.property('userId');",
                   "    });",
                   "  }",
                   "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /leaderboard/community-size",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/leaderboard/community-size",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "leaderboard", "community-size"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Community size returns 200', () => {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "const data = pm.response.json().data || {};",
+                  "pm.test('Members is a count or null', () => {",
+                  "  pm.expect(data.members === null || Number.isInteger(data.members)).to.be.true;",
+                  "});"
                 ]
               }
             }

@@ -7,6 +7,7 @@ import { useAccessibility } from '../hooks/useAccessibility';
 import { getAllMoods, getWeeklyAnalysis, getChatHistory } from '../api/api';
 import useAuth from '../hooks/useAuth';
 import { logger } from '../utils/logger';
+import { calculateMoodStats } from '../features/mood/moodStats';
 import {
   ArrowTrendingUpIcon,
   ArrowTrendingDownIcon,
@@ -79,21 +80,11 @@ const StoryInsights = ({ userId }: StoryInsightsProps) => {
       // Calculate insights based on real data
       const totalMoods = moodsData.length;
 
-      // Calculate streak from mood data: consecutive days counting back from today
+      // Average and streak by the shared rule, the same as every other view.
+      // This read `score || 0`, so older sentiment-scale entries counted as 0.
       const now = new Date();
-      const daySet = new Set(
-        moodsData.map((m) => new Date(m.timestamp ?? '').toDateString())
-      );
-      let streakDays = 0;
-      for (let i = 0; i < 365; i++) {
-        const checkDate = new Date(now);
-        checkDate.setDate(now.getDate() - i);
-        if (daySet.has(checkDate.toDateString())) {
-          streakDays++;
-        } else if (i > 0) {
-          break;
-        }
-      }
+      const stats = calculateMoodStats(moodsData as unknown as Array<Record<string, unknown>>, now);
+      const streakDays = stats.streak;
 
       // Calculate weekly progress: unique days with mood entries in last 7 days
       const sevenDaysAgo = new Date(now);
@@ -106,10 +97,7 @@ const StoryInsights = ({ userId }: StoryInsightsProps) => {
       const weeklyGoal = 7;
       const totalChats = chatHistoryData.conversation?.length || 0;
 
-      // Calculate average mood
-      const averageMood = totalMoods > 0
-        ? moodsData.reduce((sum: number, mood) => sum + (mood.score || 0), 0) / totalMoods
-        : 0;
+      const averageMood = stats.average ?? 0;
 
       // Generate dynamic insights based on real data
       const insights: StoryInsightItem[] = [];
@@ -117,7 +105,7 @@ const StoryInsights = ({ userId }: StoryInsightsProps) => {
       // Weekly trend insight
       if (totalMoods >= 7) {
         const recentMoods = moodsData.slice(0, 7);
-        const avgRecent = recentMoods.reduce((sum: number, mood) => sum + (mood.score || 0), 0) / recentMoods.length;
+        const avgRecent = calculateMoodStats(recentMoods as unknown as Array<Record<string, unknown>>, now).average ?? averageMood;
         const trend = avgRecent > averageMood ? 'up' : 'down';
 
         insights.push({
@@ -233,7 +221,7 @@ const StoryInsights = ({ userId }: StoryInsightsProps) => {
     // Handle different actions
     switch (insight.action) {
       case 'Se detaljer':
-        navigate('/insights');
+        navigate('/analys');
         break;
       case 'Dela prestation':
         // Use Web Share API if available
