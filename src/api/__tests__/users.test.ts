@@ -7,8 +7,6 @@ import {
   getUserProfile,
   getUserStats,
   updateUserPreferences,
-  updateNotificationPreferences,
-  setNotificationSchedule,
 } from '../users';
 
 describe('users API', () => {
@@ -56,27 +54,5 @@ describe('users API', () => {
     });
   });
 
-  describe('updateNotificationPreferences', () => {
-    it('updates notification prefs', async () => {
-      apiMock.put.mockResolvedValueOnce({ data: { success: true } });
-      await expect(updateNotificationPreferences({ emailNotifications: true })).resolves.not.toThrow();
-    });
 
-    it('throws on error', async () => {
-      apiMock.put.mockRejectedValueOnce(new Error('fail'));
-      await expect(updateNotificationPreferences({})).rejects.toThrow();
-    });
-  });
-
-  describe('setNotificationSchedule', () => {
-    it('sets schedule', async () => {
-      apiMock.post.mockResolvedValueOnce({ data: { success: true } });
-      await expect(setNotificationSchedule({ time: '09:00', days: ['mon'] })).resolves.not.toThrow();
-    });
-
-    it('throws on error', async () => {
-      apiMock.post.mockRejectedValueOnce(new Error('fail'));
-      await expect(setNotificationSchedule({ time: '09:00' })).rejects.toThrow();
-    });
-  });
 });

@@ -152,46 +152,6 @@ export const updateUserPreferences = async (preferences: UserPreferences): Promi
 // Notification Preferences
 // ============================================================================
 
-/**
- * Update notification preferences
- * @param preferences - Notification preferences to update
- * @returns Promise resolving to success message
- * @throws Error if notification preferences update fails
- */
-export const updateNotificationPreferences = async (preferences: NotificationPreferences): Promise<void> => {
-  logger.debug('updateNotificationPreferences called');
-  try {
-    await api.put(
-      `${API_ENDPOINTS.USERS.WELLNESS_GOALS}/notification-preferences`,
-      preferences
-    );
-    logger.debug('Notification preferences updated successfully');
-  } catch (error: unknown) {
-    logger.error("Update notification preferences error:", error);
-    throw new Error(getApiErrorMessage(error, "Failed to update notification preferences"), { cause: error });
-  }
-};
-
-/**
- * Set notification schedule
- * @param schedule - Notification schedule to set
- * @returns Promise resolving to success message
- * @throws Error if notification schedule setting fails
- */
-export const setNotificationSchedule = async (schedule: NotificationSchedule): Promise<void> => {
-  logger.debug('setNotificationSchedule called');
-  try {
-    await api.post(
-      `${API_ENDPOINTS.USERS.WELLNESS_GOALS}/notification-schedule`,
-      schedule
-    );
-    logger.debug('Notification schedule set successfully');
-  } catch (error: unknown) {
-    logger.error("Set notification schedule error:", error);
-    throw new Error(getApiErrorMessage(error, "Failed to set notification schedule"), { cause: error });
-  }
-};
-
 // ============================================================================
 // Wellness Goals
 // ============================================================================

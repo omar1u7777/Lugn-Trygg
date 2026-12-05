@@ -7,8 +7,6 @@ vi.mock('../../utils/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), 
 import {
   saveFCMToken,
   sendReminder,
-  scheduleDailyNotifications,
-  disableAllNotifications,
   getNotificationSettings,
   updateNotificationSettings,
 } from '../notifications';
@@ -49,37 +47,7 @@ describe('notifications API', () => {
     });
   });
 
-  describe('scheduleDailyNotifications', () => {
-    it('schedules with defaults', async () => {
-      apiMock.post.mockResolvedValueOnce({ data: { success: true, scheduled: true } });
-      const result = await scheduleDailyNotifications(true);
-      expect(result).toMatchObject({ success: true });
-    });
 
-    it('schedules at custom time', async () => {
-      apiMock.post.mockResolvedValueOnce({ data: { success: true } });
-      const result = await scheduleDailyNotifications(false, '18:00');
-      expect(result).toMatchObject({ success: true });
-    });
-
-    it('throws on error', async () => {
-      apiMock.post.mockRejectedValueOnce(new Error('fail'));
-      await expect(scheduleDailyNotifications(true)).rejects.toThrow();
-    });
-  });
-
-  describe('disableAllNotifications', () => {
-    it('disables and returns allDisabled', async () => {
-      apiMock.post.mockResolvedValueOnce({ data: { allDisabled: true } });
-      const result = await disableAllNotifications();
-      expect(result.allDisabled).toBe(true);
-    });
-
-    it('throws on error', async () => {
-      apiMock.post.mockRejectedValueOnce(new Error('fail'));
-      await expect(disableAllNotifications()).rejects.toThrow();
-    });
-  });
 
   describe('getNotificationSettings', () => {
     it('returns settings', async () => {

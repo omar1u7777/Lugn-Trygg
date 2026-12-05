@@ -75,47 +75,6 @@ export const sendReminder = async (message: string, type: string = 'daily'): Pro
 };
 
 /**
- * Schedule daily notifications
- * @param enabled - Whether to enable daily notifications
- * @param time - Time for notifications (default: '09:00')
- * @returns Promise resolving to response data
- * @throws Error if scheduling fails
- */
-export const scheduleDailyNotifications = async (enabled: boolean, time: string = '09:00'): Promise<ScheduleDailyResponse> => {
-  logger.debug('scheduleDailyNotifications called', { enabled, time });
-  try {
-    const response = await api.post(API_ENDPOINTS.NOTIFICATIONS.SCHEDULE_DAILY, {
-      enabled,
-      time
-    });
-    const data = response.data?.data || response.data;
-    logger.debug('Daily notifications scheduled successfully');
-    return data;
-  } catch (error: unknown) {
-    logger.error("Schedule daily notifications error:", error);
-    throw new Error(getApiErrorMessage(error, "Failed to schedule daily notifications"), { cause: error });
-  }
-};
-
-/**
- * Disable all notifications
- * @returns Promise resolving to response data
- * @throws Error if disabling fails
- */
-export const disableAllNotifications = async (): Promise<{ allDisabled: boolean }> => {
-  logger.debug('disableAllNotifications called');
-  try {
-    const response = await api.post(API_ENDPOINTS.NOTIFICATIONS.DISABLE_ALL, {});
-    const data = response.data?.data || response.data;
-    logger.debug('All notifications disabled successfully');
-    return data;
-  } catch (error: unknown) {
-    logger.error("Disable notifications error:", error);
-    throw new Error(getApiErrorMessage(error, "Failed to disable notifications"), { cause: error });
-  }
-};
-
-/**
  * Get notification settings
  * @returns Promise resolving to notification settings
  * @throws Error if settings retrieval fails

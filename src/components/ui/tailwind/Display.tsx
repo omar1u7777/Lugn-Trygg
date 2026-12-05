@@ -136,46 +136,6 @@ export const Spinner = React.forwardRef<HTMLDivElement, SpinnerProps>(
 
 Spinner.displayName = 'Spinner';
 
-// Skeleton Component
-interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: 'text' | 'circular' | 'rectangular';
-  width?: string | number;
-  height?: string | number;
-}
-
-export const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
-  ({ className, variant = 'text', width, height, ...props }, ref) => {
-    const variants = {
-      text: 'rounded-sm',
-      circular: 'rounded-full',
-      rectangular: 'rounded-lg',
-    };
-
-    return (
-      <div
-        ref={ref}
-        className={cn(
-          'bg-gray-200 dark:bg-gray-700 animate-pulse',
-          variants[variant],
-          variant === 'text' && 'h-4',
-          className
-        )}
-        style={{ width, height }}
-        {...props}
-      />
-    );
-  }
-);
-
-Skeleton.displayName = 'Skeleton';
-
-// Divider Component
-interface DividerProps extends React.HTMLAttributes<HTMLDivElement> {
-  orientation?: 'horizontal' | 'vertical';
-  variant?: 'solid' | 'dashed';
-  children?: React.ReactNode;
-}
-
 export const Divider = React.forwardRef<HTMLDivElement, DividerProps>(
   ({ className, orientation = 'horizontal', variant = 'solid', children, ...props }, ref) => {
     if (children) {
