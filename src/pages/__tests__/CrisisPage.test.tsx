@@ -162,7 +162,7 @@ describe('CrisisPage numbers', () => {
 describe('your own emergency contacts', () => {
   it('are listed for a signed-in user, after the crisis lines', async () => {
     getContactsMock.mockResolvedValue([{ id: 'c1', name: 'Anna', phone: '+46701234567', relation: '', notify: false }]);
-    render(
+    const { container } = render(
       <I18nextProvider i18n={i18n}>
         <AuthContext.Provider value={{ user: { user_id: 'u1', email: 'a@example.test' } } as unknown as AuthContextProps}>
           <MemoryRouter>
@@ -172,9 +172,10 @@ describe('your own emergency contacts', () => {
       </I18nextProvider>,
     );
 
-    const call = await screen.findByRole('link', { name: 'Ring Anna' });
-    expect(call).toHaveAttribute('href', 'tel:+46701234567');
-    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    const section = await screen.findByRole('region', { name: 'Dina nödkontakter' });
+    expect(within(section).getByText('Ring Anna')).toHaveAttribute('href', 'tel:+46701234567');
+    // Role queries over the whole page are slow; the order only needs hrefs.
+    const links = [...container.querySelectorAll('a[href^="tel:"]')].map((link) => link.getAttribute('href'));
     const emergency = links.indexOf(CRISIS_TEL.emergency);
     expect(emergency).toBeGreaterThanOrEqual(0);
     expect(emergency).toBeLessThan(links.indexOf('tel:+46701234567'));
