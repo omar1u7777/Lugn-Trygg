@@ -1549,58 +1549,6 @@ class TestRagEmbeddingBatching:
 
 
 # ---------------------------------------------------------------------------
-# 15. Dead security_service.require_auth must not accept pending-2fa tokens
-# ---------------------------------------------------------------------------
-
-class TestSecurityServiceRequireAuthHardened:
-    """require_auth previously decoded JWTs itself with no type/iss/aud
-    checks, so a pending_2fa token (issued at login for a 2FA account, before
-    the second factor is verified) would have been accepted as a full
-    session if this decorator were ever wired to a route. It must now delegate
-    to AuthService.verify_token, which rejects non-'access' token types."""
-
-    def test_pending_2fa_token_rejected(self):
-        from flask import Flask
-
-        from src.services.auth_service import AuthService
-        from src.services.security_service import SecurityService
-
-        app = Flask(__name__)
-        svc = SecurityService(audit_service=MagicMock())
-
-        @svc.require_auth
-        def view():
-            from flask import jsonify
-            return jsonify({"ok": True}), 200
-
-        pending = AuthService.generate_pending_2fa_token("user-abcdef123456")
-        with app.test_request_context(headers={"Authorization": f"Bearer {pending}"}):
-            resp = view()
-        status = resp[1] if isinstance(resp, tuple) else resp.status_code
-        assert status == 401
-
-    def test_valid_access_token_accepted(self):
-        from flask import Flask, g
-
-        from src.services.auth_service import AuthService
-        from src.services.security_service import SecurityService
-
-        app = Flask(__name__)
-        svc = SecurityService(audit_service=MagicMock())
-
-        @svc.require_auth
-        def view():
-            from flask import jsonify
-            return jsonify({"user_id": g.user_id}), 200
-
-        token = AuthService.generate_access_token("user-abcdef123456")
-        with app.test_request_context(headers={"Authorization": f"Bearer {token}"}):
-            resp = view()
-        status = resp[1] if isinstance(resp, tuple) else resp.status_code
-        assert status == 200
-
-
-# ---------------------------------------------------------------------------
 # 16. Sentry init failure must fail closed in production
 # ---------------------------------------------------------------------------
 

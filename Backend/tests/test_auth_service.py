@@ -105,9 +105,6 @@ def mock_firebase_auth(mocker):
     mocker.patch('src.services.auth_service.firebase_auth.sign_in_with_email_and_password', side_effect=mock_sign_in)
     mocker.patch('src.services.auth_service.requests.post', side_effect=mock_post)
 
-    # Mock password verification to avoid bcrypt issues in tests
-    mocker.patch('src.utils.password_utils.verify_password', return_value=True)
-
     # Mock JWT functionality
     mocker.patch('src.services.auth_service.AuthService.generate_access_token', return_value='mock-access-token')
     mocker.patch('src.services.auth_service.AuthService.generate_refresh_token', return_value='mock-refresh-token')

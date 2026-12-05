@@ -1752,8 +1752,6 @@
     "enable2FA": "Enable 2FA",
     "loginForPrivacy": "Log in to manage privacy settings",
     "notificationSettings": "Notification Settings",
-    "emailNotifications": "Email notifications",
-    "emailNotificationsDesc": "Receive updates and insights by email",
     "pushNotifications": "Push notifications",
     "pushNotificationsDesc": "Get real-time notifications on your device",
     "enableBrowserNotificationsQ": "Would you like to enable browser notifications?",

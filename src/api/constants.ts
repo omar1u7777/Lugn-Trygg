@@ -151,9 +151,6 @@ export const API_ENDPOINTS = {
   /** Notification endpoints */
   NOTIFICATIONS: {
     FCM_TOKEN: '/api/v1/notifications/fcm-token',
-    SEND_REMINDER: '/api/v1/notifications/send-reminder',
-    SCHEDULE_DAILY: '/api/v1/notifications/schedule-daily',
-    DISABLE_ALL: '/api/v1/notifications/disable-all',
     NOTIFICATION_SETTINGS: '/api/v1/notifications/settings',
   } as const,
 

@@ -28,21 +28,6 @@ SERVER_TIMESTAMP = firestore.SERVER_TIMESTAMP  # type: ignore
 # ============================================================================
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ============================================================================
 # User Stats (Aggregated)
 # ============================================================================
@@ -225,97 +210,6 @@ def update_user_preferences():
 # ============================================================================
 # Notification Settings
 # ============================================================================
-
-@users_bp.route('/notification-settings', methods=['GET'])
-@AuthService.jwt_required
-@rate_limit_by_endpoint
-def get_notification_settings():
-    """Get notification settings for user"""
-    user_id = g.get('user_id')
-    if not user_id:
-        return APIResponse.unauthorized("Authentication required")
-
-    logger.info(f"🔔 USERS - GET notification settings for user: {user_id}")
-
-    try:
-        user_ref = db.collection('users').document(user_id)  # type: ignore
-        user_doc = user_ref.get()
-
-        defaults = {
-            "morningReminder": "08:00",
-            "eveningReminder": "20:00",
-            "moodCheckInTime": "12:00",
-            "enableMoodReminders": True,
-            "enableMeditationReminders": False
-        }
-
-        if user_doc.exists:
-            user_data = user_doc.to_dict() or {}
-            settings = user_data.get('notification_settings', defaults)
-            return APIResponse.success(settings, "Notification settings retrieved")
-
-        return APIResponse.success(defaults, "Notification settings retrieved")
-    except Exception as e:
-        logger.exception(f"Failed to get notification settings: {e}")
-        return APIResponse.error("Failed to get settings", "INTERNAL_ERROR", 500)
-
-
-@users_bp.route('/notification-preferences', methods=['PUT'])
-@AuthService.jwt_required
-@rate_limit_by_endpoint
-def update_notification_preferences():
-    """Update notification preferences for user"""
-    user_id = g.get('user_id')
-    if not user_id:
-        return APIResponse.unauthorized("Authentication required")
-
-    logger.info(f"🔔 USERS - UPDATE notification preferences for user: {user_id}")
-
-    try:
-        raw = request.get_json(silent=True) or {}
-        # Allowlist: only accept known preference keys with expected types
-        allowed_keys = {
-            'morningReminder', 'eveningReminder', 'moodCheckInTime',
-            'enableMoodReminders', 'enableMeditationReminders',
-            'pushEnabled', 'emailEnabled', 'reminderTime'
-        }
-        data = {k: v for k, v in raw.items() if k in allowed_keys}
-        user_ref = db.collection('users').document(user_id)  # type: ignore
-        user_ref.set({'notification_preferences': data, 'updatedAt': SERVER_TIMESTAMP}, merge=True)
-        logger.info("✅ USERS - Notification preferences saved to Firestore")
-        return APIResponse.success(data, "Preferences updated")
-    except Exception as e:
-        logger.exception(f"Failed to update notification preferences: {e}")
-        return APIResponse.error("Failed to update preferences", "INTERNAL_ERROR", 500)
-
-
-@users_bp.route('/notification-schedule', methods=['POST'])
-@AuthService.jwt_required
-@rate_limit_by_endpoint
-def set_notification_schedule():
-    """Set notification schedule for user"""
-    user_id = g.get('user_id')
-    if not user_id:
-        return APIResponse.unauthorized("Authentication required")
-
-    logger.info(f"🔔 USERS - SET notification schedule for user: {user_id}")
-
-    try:
-        raw = request.get_json(silent=True) or {}
-        # Allowlist: only accept known schedule keys with expected types
-        allowed_keys = {
-            'morningReminder', 'eveningReminder', 'moodCheckInTime',
-            'enableMoodReminders', 'enableMeditationReminders',
-            'pushEnabled', 'emailEnabled', 'reminderTime'
-        }
-        data = {k: v for k, v in raw.items() if k in allowed_keys}
-        user_ref = db.collection('users').document(user_id)  # type: ignore
-        user_ref.set({'notification_settings': data, 'updatedAt': SERVER_TIMESTAMP}, merge=True)
-        logger.info("✅ USERS - Notification schedule saved to Firestore")
-        return APIResponse.success(data, "Schedule saved")
-    except Exception as e:
-        logger.exception(f"Failed to save notification schedule: {e}")
-        return APIResponse.error("Failed to save schedule", "INTERNAL_ERROR", 500)
 
 
 # ============================================================================

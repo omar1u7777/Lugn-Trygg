@@ -97,7 +97,7 @@ describe('ProfileHub account flows', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /Notiser/ }));
 
-    expect(await screen.findByText('E-postnotiser')).toBeInTheDocument();
+    expect(await screen.findByText('Push-notiser')).toBeInTheDocument();
   });
 
   describe('changing e-mail', () => {
@@ -215,7 +215,7 @@ describe('ProfileHub account flows', () => {
       await renderProfile();
       fireEvent.click(screen.getByRole('tab', { name: /Notiser/ }));
 
-      fireEvent.click(await screen.findByRole('checkbox', { name: /E-postnotiser/ }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Push-notiser/ }));
 
       expect(await screen.findAllByText(/Kunde inte hämta dina sparade inställningar/)).not.toHaveLength(0);
       expect(screen.queryByText('Osparade ändringar')).toBeNull();
@@ -225,7 +225,7 @@ describe('ProfileHub account flows', () => {
       await renderProfile();
       fireEvent.click(screen.getByRole('tab', { name: /Notiser/ }));
 
-      fireEvent.click(await screen.findByRole('checkbox', { name: /E-postnotiser/ }));
+      fireEvent.click(await screen.findByRole('checkbox', { name: /Push-notiser/ }));
 
       expect(await screen.findByText('Osparade ändringar')).toBeInTheDocument();
     });

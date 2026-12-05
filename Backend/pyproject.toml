@@ -135,12 +135,10 @@ exclude = [
 "src/services/biofeedback_breathing_service.py" = ["F401"]
 "src/services/crisis_intervention.py" = ["F401"]
 "src/services/crisis_nlp.py" = ["F401"]
-"src/services/explainability_service.py" = ["F401"]
 "src/services/memory_analysis_service.py" = ["F401"]
 "src/services/mood_predictor.py" = ["F401"]
 "src/services/photo_analysis_service.py" = ["F401"]
 "src/services/predictive_service.py" = ["F401"]
-"src/services/proactive_intervention.py" = ["F401"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

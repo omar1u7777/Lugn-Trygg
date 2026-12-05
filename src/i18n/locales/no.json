@@ -1752,8 +1752,6 @@
     "enable2FA": "Aktiver 2FA",
     "loginForPrivacy": "Logg inn for å administrere personverninnstillinger",
     "notificationSettings": "Varselinnstillinger",
-    "emailNotifications": "E-postvarsler",
-    "emailNotificationsDesc": "Motta oppdateringer og innsikter via e-post",
     "pushNotifications": "Push-varsler",
     "pushNotificationsDesc": "Få varsler i sanntid på enheten din",
     "enableBrowserNotificationsQ": "Vil du aktivere nettlesarvarsler?",

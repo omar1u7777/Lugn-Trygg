@@ -6,7 +6,6 @@ vi.mock('../../utils/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), 
 
 import {
   saveFCMToken,
-  sendReminder,
   getNotificationSettings,
   updateNotificationSettings,
 } from '../notifications';
@@ -25,25 +24,6 @@ describe('notifications API', () => {
     it('throws on error', async () => {
       apiMock.post.mockRejectedValueOnce(new Error('fail'));
       await expect(saveFCMToken('tok')).rejects.toThrow();
-    });
-  });
-
-  describe('sendReminder', () => {
-    it('sends with default type', async () => {
-      apiMock.post.mockResolvedValueOnce({ data: { success: true, scheduled: true } });
-      const result = await sendReminder('Check in!');
-      expect(result).toMatchObject({ success: true });
-    });
-
-    it('sends with custom type', async () => {
-      apiMock.post.mockResolvedValueOnce({ data: { success: true } });
-      const result = await sendReminder('Hello', 'weekly');
-      expect(result).toMatchObject({ success: true });
-    });
-
-    it('throws on error', async () => {
-      apiMock.post.mockRejectedValueOnce(new Error('fail'));
-      await expect(sendReminder('msg')).rejects.toThrow();
     });
   });
 

@@ -14,23 +14,6 @@ export interface NotificationSettingsResponse {
 }
 
 /**
- * Send reminder response interface
- */
-export interface SendReminderResponse {
-  sent: boolean;
-  notificationId?: string;
-  reason?: string;
-}
-
-/**
- * Schedule daily response interface
- */
-export interface ScheduleDailyResponse {
-  enabled: boolean;
-  time: string;
-}
-
-/**
  * Save FCM token for push notifications
  * @param fcmToken - Firebase Cloud Messaging token
  * @returns Promise resolving to response data
@@ -48,29 +31,6 @@ export const saveFCMToken = async (fcmToken: string) => {
   } catch (error: unknown) {
     logger.error("Save FCM token error:", error);
     throw new Error(getApiErrorMessage(error, "Failed to save notification token"), { cause: error });
-  }
-};
-
-/**
- * Send a reminder notification
- * @param message - Reminder message
- * @param type - Reminder type (default: 'daily')
- * @returns Promise resolving to response data
- * @throws Error if reminder send fails
- */
-export const sendReminder = async (message: string, type: string = 'daily'): Promise<SendReminderResponse> => {
-  logger.debug('sendReminder called', { type });
-  try {
-    const response = await api.post(API_ENDPOINTS.NOTIFICATIONS.SEND_REMINDER, {
-      message,
-      type
-    });
-    const data = response.data?.data || response.data;
-    logger.debug('Reminder sent successfully');
-    return data;
-  } catch (error: unknown) {
-    logger.error("Send reminder error:", error);
-    throw new Error(getApiErrorMessage(error, "Failed to send reminder"), { cause: error });
   }
 };
 
