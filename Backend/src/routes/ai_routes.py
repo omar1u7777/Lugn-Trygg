@@ -307,26 +307,12 @@ def generate_ai_mood_forecast():
                 "generatedAt": datetime.now(UTC).isoformat()
             }, "Insufficient mood data for forecasting")
 
-        # Generate forecast using sklearn ML model
+        # Generate the forecast from the mood scores
         from src.services.ai_service import ai_services
 
-        try:
-            if use_sklearn:
-                forecast_result = ai_services.predictive_mood_forecasting_sklearn(
-                    mood_history=mood_history,
-                    days_ahead=days_ahead
-                )
-                logger.info("ML-based forecast generated successfully for user %s", _mask_identifier(user_id))
-            else:
-                # Fallback to existing method
-                forecast_result = ai_services.predictive_mood_analytics(
-                    mood_history=mood_history,
-                    days_ahead=days_ahead
-                )
-                logger.info("Fallback forecast generated for user %s", _mask_identifier(user_id))
-        except Exception:
-            logger.warning("Forecast generation failed, using basic analytics")
-            forecast_result = ai_services.predictive_mood_analytics(mood_history, days_ahead)
+        # The score trend in predictive_mood_analytics is the forecaster there
+        # is; use_sklearn is still accepted and ignored.
+        forecast_result = ai_services.predictive_mood_analytics(mood_history, days_ahead)
 
         if not isinstance(forecast_result, dict):
             return APIResponse.error("Failed to generate mood forecast", "FORECAST_GENERATION_ERROR", 500)
@@ -342,7 +328,7 @@ def generate_ai_mood_forecast():
                 "confidence": forecast_result.get("confidence", 0)
             },
             "days_ahead": days_ahead,
-            "model_used": forecast_result.get("model_info", {}).get("algorithm", "unknown") if use_sklearn else "fallback",
+            "model_used": forecast_result.get("model_info", {}).get("algorithm", "unknown"),
             "data_points_used": len(mood_history),
             "risk_factors": forecast_result.get("risk_factors", []),
             "generated_at": timestamp

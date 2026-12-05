@@ -808,7 +808,7 @@ class TestAIRoutesEdgeCases:
         mock_mood_doc2 = Mock()
         mock_mood_doc2.to_dict.return_value = {"sentiment": "NEUTRAL", "score": 0.5, "timestamp": "2025-01-02"}
         mock_db.collection.return_value.document.return_value.collection.return_value.order_by.return_value.limit.return_value.stream.return_value = [mock_mood_doc1, mock_mood_doc2]
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = "not-dict"
+        mock_ai.predictive_mood_analytics.return_value = "not-dict"
 
         resp = client.post(
             f"{AI_BASE}/forecast", json={"days_ahead": 7, "use_sklearn": True}
@@ -2246,7 +2246,6 @@ class TestRemainingCoverage:
         mock_premium.return_value = None
         _mock_db_chain(mock_db)
         mock_ai.predictive_mood_analytics.return_value = {"forecast": {"trend": "stable"}, "confidence": 0.5, "model_info": {"algorithm": "test"}, "risk_factors": [], "recommendations": [], "current_analysis": {}}
-        mock_ai.predictive_mood_forecasting_sklearn.side_effect = Exception("ml fail")
         resp = client.post(f"{AI_BASE}/forecast", json={"days_ahead": 7, "use_sklearn": True})
         assert resp.status_code == 200
 
@@ -2359,7 +2358,7 @@ class TestFinalBranches:
         """Cover mood history loop body in generate_ai_mood_forecast (lines 234-235)."""
         mock_premium.return_value = None
         _mock_db_chain(mock_db)
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = {
+        mock_ai.predictive_mood_analytics.return_value = {
             "forecast": {"trend": "stable"},
             "confidence": 0.5,
             "model_info": {"algorithm": "test"},

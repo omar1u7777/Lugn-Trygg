@@ -392,18 +392,11 @@ def mood_forecast():
 
         mood_data = extract_mood_entries(mood_docs)
 
-        # Generate forecast using sklearn ML model
+        # Generate the forecast from the mood scores
         if ai_services is None:
             return APIResponse.error("AI services unavailable", "AI_UNAVAILABLE", 503)
 
-        try:
-            forecast_result = ai_services.predictive_mood_forecasting_sklearn(
-                mood_history=mood_data,
-                days_ahead=days_ahead
-            )
-        except Exception:
-            # Fallback to basic analytics
-            forecast_result = ai_services.predictive_mood_analytics(mood_data, days_ahead)
+        forecast_result = ai_services.predictive_mood_analytics(mood_data, days_ahead)
 
         # Save forecast to database for tracking
         timestamp = datetime.now(UTC).isoformat()

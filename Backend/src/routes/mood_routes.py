@@ -1410,39 +1410,30 @@ def predictive_mood_forecast() -> Response | tuple[Response, int]:
         ai_services = ai_services_mod.ai_services
 
         try:
-            # Try sklearn-based forecasting first
-            forecast_result = ai_services.predictive_mood_forecasting_sklearn(
-                mood_history=mood_history,
-                days_ahead=days_ahead
-            )
-            logger.info(f"✅ ML-based forecast generated successfully for user {user_id}")
-        except Exception as forecast_error:
-            logger.warning(f"⚠️ Sklearn forecast failed, using basic analytics: {str(forecast_error)}")
-            try:
-                forecast_result = ai_services.predictive_mood_analytics(mood_history, days_ahead)
-            except Exception as fallback_error:
-                logger.warning(f"⚠️ Fallback analytics also failed: {str(fallback_error)}")
-                # Return a static fallback response
-                forecast_result = {
-                    "forecast": {
-                        "daily_predictions": [0.5] * days_ahead,
-                        "average_forecast": 0.5,
-                        "trend": "stable",
-                        "confidence_interval": {"lower": 0.3, "upper": 0.7}
-                    },
-                    "model_info": {
-                        "algorithm": "fallback",
-                        "training_rmse": 0.0,
-                        "data_points_used": len(mood_history)
-                    },
-                    "current_analysis": {
-                        "recent_average": 0.5,
-                        "volatility": 0.3
-                    },
-                    "risk_factors": [],
-                    "recommendations": ["Continue logging your mood regularly for better forecasts."],
-                    "confidence": 0.0
-                }
+            forecast_result = ai_services.predictive_mood_analytics(mood_history, days_ahead)
+        except Exception as fallback_error:
+            logger.warning(f"⚠️ Forecast analytics failed: {type(fallback_error).__name__}")
+            # Return a static fallback response
+            forecast_result = {
+                "forecast": {
+                    "daily_predictions": [0.5] * days_ahead,
+                    "average_forecast": 0.5,
+                    "trend": "stable",
+                    "confidence_interval": {"lower": 0.3, "upper": 0.7}
+                },
+                "model_info": {
+                    "algorithm": "fallback",
+                    "training_rmse": 0.0,
+                    "data_points_used": len(mood_history)
+                },
+                "current_analysis": {
+                    "recent_average": 0.5,
+                    "volatility": 0.3
+                },
+                "risk_factors": [],
+                "recommendations": ["Continue logging your mood regularly for better forecasts."],
+                "confidence": 0.0
+            }
 
         # Format response to match frontend ForecastData interface
         return APIResponse.success({
