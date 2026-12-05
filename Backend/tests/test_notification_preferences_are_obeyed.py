@@ -75,7 +75,7 @@ def _user_doc(uid, data):
 def test_daily_reminders_are_sent_to_those_due_and_recorded():
     db = MagicMock()
     users = db.collection.return_value
-    users.where.return_value.limit.return_value.stream.return_value = [
+    users.where.return_value.order_by.return_value.limit.return_value.stream.return_value = [
         _user_doc('due', _reminder_user()),
         _user_doc('later', _reminder_user(reminderTime='20:00')),
         _user_doc('push-off', _reminder_user(preferences={'pushNotifications': False})),
@@ -103,3 +103,31 @@ def test_the_profile_shows_push_as_it_is(client, auth_headers, mocker):
 
     assert profile['preferences']['pushNotifications'] is True
     assert profile['preferences']['emailNotifications'] is True
+
+
+def test_daily_reminders_reach_everyone_past_the_first_batch(monkeypatch):
+    # The query read the first REMINDER_BATCH users with reminders on and
+    # filtered in code, so with more than that nobody after them was reached.
+    monkeypatch.setattr(Scheduler, 'REMINDER_BATCH', 2)
+    pages = [
+        [_user_doc('a', _reminder_user(reminderTime='20:00')), _user_doc('b', _reminder_user(reminderTime='20:00'))],
+        [_user_doc('c', _reminder_user())],
+    ]
+    db = MagicMock()
+    query = db.collection.return_value.where.return_value.order_by.return_value
+
+    def page(start_after=None):
+        index = 0 if start_after is None else 1 + [p[-1] for p in pages].index(start_after)
+        result = MagicMock()
+        result.stream.return_value = pages[index] if index < len(pages) else []
+        return result
+    query.limit.return_value.stream.return_value = pages[0]
+    query.start_after.side_effect = lambda doc: MagicMock(limit=lambda _n: page(doc))
+
+    with patch('src.services.insight_scheduler.db', db), \
+         patch('firebase_admin.messaging.send') as send:
+        sent = Scheduler()._send_daily_reminders(now=NOW)
+
+    assert sent == 1
+    assert send.call_count == 1
+    db.collection.return_value.document.assert_called_with('c')

@@ -361,6 +361,10 @@ def get_wellness_goals():
         return APIResponse.error("Failed to get wellness goals", "INTERNAL_ERROR", 500)
 
 
+# The fields an invalid emergency contact can be reported for.
+CONTACT_FIELDS = {name: name for name in ('contacts', 'name', 'phone', 'relation', 'notify')}
+
+
 @users_bp.route('/emergency-contacts', methods=['GET'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
@@ -391,7 +395,9 @@ def save_emergency_contacts():
     try:
         contacts = normalize_contacts(payload.get('contacts'))
     except EmergencyContactError as invalid:
-        return APIResponse.error(str(invalid), "INVALID_EMERGENCY_CONTACT", 400, {"field": invalid.field})
+        # A fixed text per field: nothing from the exception reaches the response.
+        field = CONTACT_FIELDS.get(invalid.field, 'contacts')
+        return APIResponse.error("Invalid emergency contact", "INVALID_EMERGENCY_CONTACT", 400, {"field": field})
     try:
         db.collection('users').document(user_id).set(  # type: ignore
             {'emergency_contacts': contacts, 'updated_at': datetime.now(UTC).isoformat()}, merge=True,

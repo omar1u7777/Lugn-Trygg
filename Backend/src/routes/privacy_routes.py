@@ -19,7 +19,7 @@ from src.firebase_config import auth, db
 from src.services.audit_service import audit_log
 from src.services.auth_service import AuthService
 from src.services.rate_limiting import rate_limit_by_endpoint
-from src.utils.account_status import mark_account_closed
+from src.utils.account_status import clear_account_closed, mark_account_closed
 from src.utils.response_utils import APIResponse
 
 
@@ -369,7 +369,13 @@ def delete_user_data(user_id: str):
         mark_account_closed(user_id)
         AuthService.revoke_all_sessions(user_id, reason='account_erased')
 
-        deletion_summary = purge_user_data(user_id)
+        try:
+            deletion_summary = purge_user_data(user_id)
+        except Exception:
+            # Not erased: let the person sign in again and retry, instead of
+            # refusing their tokens for the rest of their lifetime.
+            clear_account_closed(user_id)
+            raise
 
         return APIResponse.success({
             'summary': deletion_summary

@@ -162,3 +162,14 @@ def test_erasing_at_once_with_the_password_erases_and_ends_the_sessions(purge):
     assert run({'password': 'right'}, True).status_code == 200
     purged.assert_called_once_with(USER_ID)
     revoke.assert_called_once()
+
+
+def test_a_failed_erasure_does_not_lock_the_person_out_of_trying_again(purge):
+    # The account was marked closed before the purge, so when the purge
+    # failed the person's next token was refused for the rest of its lifetime
+    # and they could not retry the erasure they had asked for.
+    run, purged, _ = purge
+    purged.side_effect = RuntimeError('storage unreachable')
+
+    assert run({'password': 'right'}, True).status_code == 500
+    assert account_status.is_account_closed(USER_ID) is False

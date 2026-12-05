@@ -110,9 +110,17 @@ class InsightNotificationScheduler:
                 logger.error(f"Scheduler error: {e}")
                 time.sleep(300)  # Retry in 5 min on error
 
-    # Users read per run. The query is on one boolean field; with more
-    # reminders than this per run, the next run picks up those still due.
+    # Users read per page; every page is read, so nobody past the first is left out.
     REMINDER_BATCH = 500
+
+    def _all_pages(self, query):
+        """Every document of an ordered query, REMINDER_BATCH at a time."""
+        page = list(query.limit(self.REMINDER_BATCH).stream())
+        while page:
+            yield from page
+            if len(page) < self.REMINDER_BATCH:
+                return
+            page = list(query.start_after(page[-1]).limit(self.REMINDER_BATCH).stream())
 
     def _send_daily_reminders(self, now: datetime | None = None) -> int:
         """Send today's reminder to everyone whose time has come; returns how many.
@@ -127,10 +135,10 @@ class InsightNotificationScheduler:
         now = now or datetime.now(UTC)
         sent = 0
         try:
-            users = db.collection('users').where(
+            query = db.collection('users').where(
                 filter=FieldFilter('dailyRemindersEnabled', '==', True)
-            ).limit(self.REMINDER_BATCH)
-            for user_doc in users.stream():
+            ).order_by('__name__')
+            for user_doc in self._all_pages(query):
                 user_data = user_doc.to_dict() or {}
                 if not daily_reminder_due(user_data, now):
                     continue

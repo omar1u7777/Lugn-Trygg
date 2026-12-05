@@ -34,6 +34,12 @@ def mark_account_closed(user_id: str) -> None:
         _closed[user_id] = now + _lifetime_seconds()
 
 
+def clear_account_closed(user_id: str) -> None:
+    """Accept this account's tokens again (a closing that did not go through)."""
+    with _lock:
+        _closed.pop(user_id, None)
+
+
 def is_account_closed(user_id: str) -> bool:
     until = _closed.get(user_id)
     return until is not None and until > time.monotonic()

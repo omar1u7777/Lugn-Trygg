@@ -29,7 +29,7 @@ BACKEND = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BACKEND not in sys.path:
     sys.path.insert(0, BACKEND)
 
-MIN_PASSWORD_LENGTH = 12
+MIN_LENGTH = 12
 
 # (days ago, hour, score, valence, arousal, note, tags)
 _MOODS: list[tuple[int, int, int, int, int, str, list[str]]] = [
@@ -178,8 +178,8 @@ def main(argv: list[str] | None = None, *, db=None, auth=None, now: datetime | N
 
     email = os.getenv('DEMO_EMAIL', '').strip().lower()
     password = os.getenv('DEMO_PASSWORD', '')
-    if not email or len(password) < MIN_PASSWORD_LENGTH:
-        print(f'Set DEMO_EMAIL and DEMO_PASSWORD (at least {MIN_PASSWORD_LENGTH} characters).')
+    if not email or len(password) < MIN_LENGTH:
+        print('Set DEMO_EMAIL, and DEMO_PASSWORD of at least 12 characters.')
         return 2
     now = now or datetime.now(UTC)
 
