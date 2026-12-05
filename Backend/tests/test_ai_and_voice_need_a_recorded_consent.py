@@ -16,6 +16,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.services.consent_service import consent_service
+
+# These tests are about the consent check, so they run the real one.
+pytestmark = pytest.mark.real_consent
 from src.services.subscription_service import SubscriptionService
 from tests.test_mood_routes import mock_firestore  # noqa: F401  (fixture)
 

@@ -741,3 +741,17 @@ def _no_account_stays_closed_between_tests():
     account_status.reset()
     yield
     account_status.reset()
+
+
+@pytest.fixture(autouse=True)
+def _test_user_has_consented(request, monkeypatch):
+    """The signed-in test user has given every consent.
+
+    AI and voice routes refuse a missing consent (require_consent is
+    strict). Tests about something else run as a user who has consented;
+    tests of the consent check itself are marked `real_consent`.
+    """
+    if request.node.get_closest_marker('real_consent'):
+        return
+    from src.services.consent_service import ConsentService
+    monkeypatch.setattr(ConsentService, 'consent_problem', lambda self, user_id, consent_types: None)

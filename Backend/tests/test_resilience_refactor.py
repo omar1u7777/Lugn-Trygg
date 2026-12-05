@@ -1008,6 +1008,7 @@ class TestTwoFactorPendingToken:
 # 9. Consent enforcement decorator
 # ---------------------------------------------------------------------------
 
+@pytest.mark.real_consent
 class TestConsentEnforcement:
     @pytest.fixture(autouse=True)
     def _restore_check_consent(self):
