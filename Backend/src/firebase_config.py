@@ -277,10 +277,15 @@ def initialize_firebase(force_reinitialize: bool = False) -> bool:
             storage_bucket_name += ".appspot.com"
         options["storageBucket"] = storage_bucket_name
 
-        if "europe-west" not in storage_bucket_name:
-            logger.warning("⚠️  GDPR WARNING: Storage bucket should be in EU region (europe-west)")
-
     firebase_admin.initialize_app(cred, options or None)
+    if options.get("storageBucket") and os.getenv("FLASK_ENV", "").lower() == "production":
+        try:
+            from firebase_admin import storage as _storage
+
+            from .utils.storage_location import warn_if_bucket_outside_eu
+            warn_if_bucket_outside_eu(_storage.bucket())
+        except Exception as error:  # noqa: BLE001 - only a startup check
+            logger.warning("Storage bucket location could not be checked (%s)", type(error).__name__)
     if options:
         logger.info(
             "🔹 Firebase initierad med extra konfiguration: %s",
