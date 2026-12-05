@@ -160,8 +160,3 @@ export const formatReadingTime = (seconds: number) => {
 };
 
 // Helper to format Pomodoro time as MM:SS
-export const formatPomodoroTime = (seconds: number) => {
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-};

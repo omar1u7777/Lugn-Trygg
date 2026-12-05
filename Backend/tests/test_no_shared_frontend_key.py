@@ -6,7 +6,8 @@ JavaScript. The backend used it to sign the pickles it loads, and kept dead
 encrypt/decrypt helpers keyed on it.
 Now: nothing in the backend reads ENCRYPTION_KEY. Pickles are signed with a
 key derived from JWT_SECRET_KEY (utils/secure_pickle.py); the dedicated
-HIPAA_, BACKUP_ and API_KEY_ encryption keys are unaffected.
+HIPAA_, BACKUP_ and API_KEY_ encryption keys are unaffected. (SecurityService, which
+signed CSRF tokens with the shared key, was never wired to a route and is removed.)
 """
 import re
 from pathlib import Path
@@ -23,33 +24,3 @@ def test_no_source_file_reads_the_shared_key():
         if BARE_KEY.search(line)
     ]
     assert offenders == []
-
-
-def _service():
-    from unittest.mock import MagicMock
-
-    from src.services.security_service import SecurityService
-    return SecurityService(MagicMock())
-
-
-def test_a_csrf_token_signed_with_the_public_key_is_refused(monkeypatch):
-    import hashlib
-    import hmac
-    import time
-
-    public_key = 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
-    # Production read the value once, at import, into the config module.
-    monkeypatch.setenv('ENCRYPTION_KEY', public_key)
-    monkeypatch.setattr('src.services.security_service.ENCRYPTION_KEY', public_key, raising=False)
-    stamp = str(int(time.time()))
-    forged = f"{stamp}:{hmac.new(public_key.encode(), f'session-1:{stamp}'.encode(), hashlib.sha256).hexdigest()}"
-
-    result, _error = _service().validate_csrf_token(forged, 'session-1')
-    assert result is False
-
-
-def test_a_csrf_token_from_the_server_is_accepted():
-    service = _service()
-    token, _error = service.generate_csrf_token('session-1')
-    result, _error = service.validate_csrf_token(token, 'session-1')
-    assert result is True

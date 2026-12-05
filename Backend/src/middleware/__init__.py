@@ -17,14 +17,7 @@ from .error_handler import (
     with_circuit_breaker,
 )
 from .security_headers import init_security_headers
-from .security_middleware import SecurityMiddleware
 from .validation import init_validation_middleware, validate_request
-
-
-def init_security_middleware(app, security_service=None):
-    """Initialize the security middleware on a Flask app."""
-    middleware = SecurityMiddleware(app=app, security_service=security_service)
-    return middleware
 
 __all__ = [
     # Correlation
@@ -40,7 +33,6 @@ __all__ = [
     "with_circuit_breaker",
     # Security
     "init_security_headers",
-    "init_security_middleware",
     # Validation
     "init_validation_middleware",
     "validate_request",

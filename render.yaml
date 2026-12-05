@@ -40,8 +40,6 @@ services:
         sync: false
       - key: JWT_REFRESH_SECRET_KEY
         sync: false
-      - key: ENCRYPTION_KEY
-        sync: false
       - key: FIREBASE_WEB_API_KEY
         sync: false
       - key: FIREBASE_API_KEY

@@ -123,10 +123,7 @@ const ProfileHub: React.FC = () => {
   // DEBOUNCED: Use debounced save for settings
   const settingsManager = useDebouncedSave(
     {
-      emailNotifications: true,
       pushNotifications: false,
-      dataSharing: false,
-      publicProfile: false,
     },
     {
       onSave: handleSaveSettings,
@@ -199,10 +196,10 @@ const ProfileHub: React.FC = () => {
         // Promise.allSettled never rejects, so the catch below cannot see a
         // failed fetch. Without this the profile call could fail, the saved
         // preferences would never load, and the toggles would silently render
-        // the hardcoded defaults above (emailNotifications: true) as if they
-        // were the user's own settings. Touching any toggle then triggers the
-        // debounced save, writing all four defaults back over what they
-        // actually chose -- e.g. re-enabling email for someone who opted out.
+        // the hardcoded default above (pushNotifications: false) as if it
+        // were the user's own setting. Touching the toggle then triggers the
+        // debounced save, writing the default back over what they actually
+        // chose -- e.g. turning push off for someone who had it on.
         const profileFailed = profileResult.status === 'rejected';
         setSettingsLoadFailed(profileFailed);
         if (profileFailed) {
@@ -220,10 +217,7 @@ const ProfileHub: React.FC = () => {
         const profile = profileResult.status === 'fulfilled' ? profileResult.value : null;
         if (profile?.preferences) {
           const loadedSettings = {
-            emailNotifications: true,
             pushNotifications: false,
-            dataSharing: false,
-            publicProfile: false,
             ...(typeof profile.preferences === 'object' ? profile.preferences : {}),
           };
           /*
@@ -285,9 +279,6 @@ const ProfileHub: React.FC = () => {
     // DEBOUNCED: Update settings with automatic save
     updateSettings(prev => ({ ...prev, [setting]: checked }));
   };
-
-  const handleSettingChange = (setting: string) => (event: React.ChangeEvent<HTMLInputElement>) =>
-    applySetting(setting, event.target.checked);
 
   /*
    * The push toggle also asks the browser for permission. A separate
@@ -766,24 +757,6 @@ const ProfileHub: React.FC = () => {
                 )}
               </div>
               <div className="space-y-4">
-                <Card padding="none" className="border border-gray-200 dark:border-gray-700">
-                  <label className="flex items-center justify-between p-4 sm:p-6 cursor-pointer">
-                    <div className="flex-1">
-                      <p className="text-base font-semibold text-gray-900 dark:text-white mb-1">
-                        {t('profileHub.emailNotifications')}
-                      </p>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {t('profileHub.emailNotificationsDesc')}
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={settings.emailNotifications}
-                      onChange={handleSettingChange('emailNotifications')}
-                      className="w-12 h-6 ml-4 accent-primary-600 cursor-pointer"
-                    />
-                  </label>
-                </Card>
 
                 <Card padding="none" className="border border-gray-200 dark:border-gray-700">
                   <label className="flex items-center justify-between p-4 sm:p-6 cursor-pointer">

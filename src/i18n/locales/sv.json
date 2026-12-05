@@ -1752,8 +1752,6 @@
     "enable2FA": "Aktivera 2FA",
     "loginForPrivacy": "Logga in för att hantera integritetsinställningar",
     "notificationSettings": "Aviseringsinställningar",
-    "emailNotifications": "E-postnotiser",
-    "emailNotificationsDesc": "Ta emot uppdateringar och insikter via e-post",
     "pushNotifications": "Push-notiser",
     "pushNotificationsDesc": "Få aviseringar i realtid på din enhet",
     "enableBrowserNotificationsQ": "Vill du aktivera webbläsarnotiser?",

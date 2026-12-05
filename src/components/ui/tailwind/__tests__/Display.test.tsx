@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { Avatar, Progress, Spinner, Skeleton, Divider } from '../Display';
+import { Avatar, Progress, Spinner, Divider } from '../Display';
 
 // Mock OptimizedImage to avoid cloudinary complexity
 vi.mock('../../OptimizedImage', () => ({
@@ -129,37 +129,6 @@ describe('Spinner', () => {
   it('renders lg spinner', () => {
     const { container } = render(<Spinner size="lg" />);
     expect(container.innerHTML).toContain('w-8');
-  });
-});
-
-describe('Skeleton', () => {
-  it('renders text variant by default', () => {
-    const { container } = render(<Skeleton />);
-    expect((container.firstChild as HTMLElement).className).toContain('rounded-sm');
-  });
-
-  it('renders circular variant', () => {
-    const { container } = render(<Skeleton variant="circular" />);
-    expect((container.firstChild as HTMLElement).className).toContain('rounded-full');
-  });
-
-  it('renders rectangular variant', () => {
-    const { container } = render(<Skeleton variant="rectangular" />);
-    expect((container.firstChild as HTMLElement).className).toContain('rounded-lg');
-  });
-
-  it('applies custom width and height', () => {
-    const { container } = render(<Skeleton width={200} height={50} />);
-    const el = container.firstChild as HTMLElement;
-    expect(el.style.width).toBe('200px');
-    expect(el.style.height).toBe('50px');
-  });
-
-  it('applies string width and height', () => {
-    const { container } = render(<Skeleton width="100%" height="2rem" />);
-    const el = container.firstChild as HTMLElement;
-    expect(el.style.width).toBe('100%');
-    expect(el.style.height).toBe('2rem');
   });
 });
 

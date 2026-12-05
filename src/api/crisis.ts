@@ -199,23 +199,6 @@ export const getInterventionProtocol = async (
 };
 
 /**
- * Get user's crisis assessment history
- * @param limit Maximum number of assessments to retrieve (default 10, max 50)
- * @returns Assessment history
- */
-export const getAssessmentHistory = async (
-  limit: number = 10
-): Promise<AssessmentHistory> => {
-  const response = await api.get<{
-    success: boolean;
-    data: AssessmentHistory;
-    message: string;
-  }>(`${API_ENDPOINTS.CRISIS.HISTORY}?limit=${limit}`);
-  
-  return response.data.data;
-};
-
-/**
  * Get all available crisis indicators information
  * @returns Crisis indicators grouped by category
  */
@@ -356,7 +339,6 @@ export default {
   getSafetyPlan,
   updateSafetyPlan,
   getInterventionProtocol,
-  getAssessmentHistory,
   getCrisisIndicators,
   checkEscalation,
   formatRiskLevel,

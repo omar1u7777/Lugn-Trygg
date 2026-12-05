@@ -61,6 +61,8 @@ export const API_ENDPOINTS = {
     GET_MEMORY_URL: '/api/v1/memory/get',
     /** POST /api/v1/memory/upload - Upload audio memory (requires auth, form data) */
     UPLOAD_MEMORY: '/api/v1/memory/upload',
+    /** DELETE /api/v1/memory/list/{memoryId} - Delete a memory and its files */
+    DELETE_MEMORY: '/api/v1/memory/list',
   } as const,
 
   /** Unified multimedia memory endpoints (text + audio + photos) */
@@ -151,9 +153,6 @@ export const API_ENDPOINTS = {
   /** Notification endpoints */
   NOTIFICATIONS: {
     FCM_TOKEN: '/api/v1/notifications/fcm-token',
-    SEND_REMINDER: '/api/v1/notifications/send-reminder',
-    SCHEDULE_DAILY: '/api/v1/notifications/schedule-daily',
-    DISABLE_ALL: '/api/v1/notifications/disable-all',
     NOTIFICATION_SETTINGS: '/api/v1/notifications/settings',
   } as const,
 

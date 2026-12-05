@@ -95,11 +95,6 @@ vi.mock('../SuperMoodLogger', () => ({
   SuperMoodLogger: () => <div data-testid="super-mood-logger">super-mood</div>,
 }));
 
-vi.mock('../MoodLogger', () => ({
-  default: ({ onMoodLogged }: { onMoodLogged: () => void }) => (
-    <button onClick={onMoodLogged}>log-mood</button>
-  ),
-}));
 
 vi.mock('../MoodList', () => ({
   default: () => <div data-testid="mood-list">mood-list</div>,

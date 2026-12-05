@@ -8,7 +8,6 @@ import {
   getSafetyPlan,
   updateSafetyPlan,
   getInterventionProtocol,
-  getAssessmentHistory,
   getCrisisIndicators,
   checkEscalation,
   formatRiskLevel,
@@ -66,11 +65,6 @@ describe('crisis API', () => {
       expect(apiMock.get).toHaveBeenCalled();
     });
 
-    it('getAssessmentHistory returns list', async () => {
-      apiMock.get.mockResolvedValueOnce({ data: { data: { assessments: [] } } });
-      const result = await getAssessmentHistory('u1', 10);
-      expect(result).toBeDefined();
-    });
 
     it('getCrisisIndicators returns indicators', async () => {
       apiMock.get.mockResolvedValueOnce({ data: { data: { indicators: [] } } });

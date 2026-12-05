@@ -21,7 +21,7 @@ import { KBTExercise } from './recommendations/KBTExercise';
 import { PMRExercise } from './recommendations/PMRExercise';
 import { MeditationSession } from './recommendations/MeditationSession';
 import { JournalingPrompt } from './recommendations/JournalingPrompt';
-import { usePomodoro } from '../hooks/usePomodoro';
+import { usePomodoro, formatPomodoroTime } from '../hooks/usePomodoro';
 import { useGratitude } from '../hooks/useGratitude';
 import { useUserProgress } from '../hooks/useUserProgress';
 import { useArticleReading } from '../hooks/useArticleReading';
@@ -40,7 +40,6 @@ import { ArticleReader } from './recommendations/ArticleReader';
 import {
   EMPTY_WELLNESS_GOALS,
   type RecommendationFeedback,
-  formatPomodoroTime,
 } from '../constants/recommendationsConstants';
 import { CRISIS_NUMBERS, CRISIS_TEL } from '../config/crisisResources';
 

@@ -124,6 +124,9 @@ const MemoryJournal: React.FC = () => {
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<'create' | 'list'>('create');
+  const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Refs
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -177,6 +180,25 @@ const MemoryJournal: React.FC = () => {
       loadMemories();
     }
   }, [activeView, loadMemories]);
+
+  // ── Delete a memory (the server deletes its recording and photos too) ──────
+
+  const deleteMemory = useCallback(async (memoryId: string) => {
+    setDeletingId(memoryId);
+    setDeleteError(null);
+    try {
+      await api.delete(`${API_ENDPOINTS.MEMORY.DELETE_MEMORY}/${memoryId}`);
+      if (!isMountedRef.current) return;
+      setMemories((current) => current.filter((m) => m.id !== memoryId));
+      setConfirmingDelete(null);
+    } catch (err: unknown) {
+      if (!isMountedRef.current) return;
+      logger.error('Failed to delete memory', { err });
+      setDeleteError('Minnet kunde inte tas bort. Försök igen.');
+    } finally {
+      if (isMountedRef.current) setDeletingId(null);
+    }
+  }, []);
 
   // ── Audio recording ────────────────────────────────────────────────────────
 
@@ -718,11 +740,13 @@ const MemoryJournal: React.FC = () => {
             </div>
           )}
 
-          <div className="space-y-3">
+          <ul className="space-y-3">
             {memories.map((mem) => {
               const emotion = getEmotionMeta(mem.aiEmotion ?? 'neutral');
+              const confirming = confirmingDelete === mem.id;
+              const deleting = deletingId === mem.id;
               return (
-                <div
+                <li
                   key={mem.id}
                   className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 hover:shadow-md transition-shadow"
                 >
@@ -785,12 +809,50 @@ const MemoryJournal: React.FC = () => {
                           )}
                         </div>
                       )}
+
+                      {/* Delete, asked first */}
+                      <div className="flex flex-wrap items-center gap-2 mt-3">
+                        {confirming ? (
+                          <>
+                            <span className="text-sm text-slate-700 dark:text-slate-200">
+                              Ta bort minnet med ljud och bilder? Det går inte att ångra.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => deleteMemory(mem.id)}
+                              disabled={deleting}
+                              className="min-h-[44px] px-3 rounded-lg bg-red-600 text-white text-sm font-semibold disabled:opacity-50"
+                            >
+                              Ja, ta bort
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setConfirmingDelete(null); setDeleteError(null); }}
+                              disabled={deleting}
+                              className="min-h-[44px] px-3 rounded-lg border border-slate-300 dark:border-slate-600 text-sm"
+                            >
+                              Avbryt
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => { setConfirmingDelete(mem.id); setDeleteError(null); }}
+                            className="min-h-[44px] px-3 rounded-lg border border-red-300 text-red-700 dark:border-red-700 dark:text-red-300 text-sm"
+                          >
+                            Ta bort minnet
+                          </button>
+                        )}
+                      </div>
+                      {confirming && deleteError && (
+                        <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{deleteError}</p>
+                      )}
                     </div>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       )}
     </div>

@@ -51,7 +51,6 @@ export default tseslint.config(
   },
   {
     files: [
-      'src/components/Accessibility/ScreenReader.tsx',
       'src/components/Accessibility/SkipLink.tsx',
       'src/components/PremiumGate.tsx',
       'src/components/WellnessHub.tsx',
