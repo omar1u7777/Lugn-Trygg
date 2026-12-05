@@ -167,11 +167,15 @@ def test_the_profile_is_kept_when_the_health_data_cannot_be_deleted():
 
 def test_memory_photos_and_recordings_are_deleted_with_the_voice_logs():
     storage = MagicMock()
-    blobs = {f'users/{USER_ID}/': [MagicMock()], f'memories/{USER_ID}/': [MagicMock(), MagicMock()]}
+    blobs = {
+        f'users/{USER_ID}/': [MagicMock()],
+        f'memories/{USER_ID}/': [MagicMock(), MagicMock()],
+        f'memories_{USER_ID}_': [MagicMock()],
+    }
     storage.bucket.return_value.list_blobs.side_effect = lambda prefix: blobs[prefix]
 
     with patch.object(pr, '_storage', return_value=storage):
-        assert pr.delete_user_files(USER_ID) == 3
+        assert pr.delete_user_files(USER_ID) == 4
 
     for group in blobs.values():
         for blob in group:

@@ -64,14 +64,16 @@ def memory_files(memory_data: dict, owner_id: str) -> list[str]:
     """
     if not owner_id:
         return []
-    folder = f"memories/{owner_id}/"
+    # Old audio memories were stored in the bucket root as
+    # "memories_<uid>_<time>.mp3" (see upload_memory).
+    owned = (f"memories/{owner_id}/", f"memories_{owner_id}_")
     media = memory_data.get("media") or {}
     photos = [p for p in (media.get("photos") or []) if isinstance(p, str)]
     named = [memory_data.get("file_path"), media.get("audio"), *photos]
     named += [f"{p.rsplit('.', 1)[0]}_thumb.jpg" for p in photos]
     return [
         p for p in named
-        if isinstance(p, str) and p.startswith(folder) and '..' not in p and '\\' not in p
+        if isinstance(p, str) and p.startswith(owned) and '..' not in p and '\\' not in p
     ]
 
 
@@ -154,8 +156,9 @@ def upload_memory() -> Response | tuple[Response, int]:
 
         timestamp = datetime.now(UTC).strftime("%Y%m%d%H%M%S")
         extension = original_filename.rsplit(".", 1)[1].lower() if "." in original_filename else "mp3"
-        filename = f"memories/{user_id}/{timestamp}.{extension}"
-        secure_name = secure_filename(filename)
+        # secure_filename on the name only: over the whole path it turns the
+        # slashes into underscores and the file lands in the bucket root.
+        secure_name = f"memories/{user_id}/{secure_filename(f'{timestamp}.{extension}')}"
 
         # Upload to Firebase Storage
         bucket_name = os.getenv("FIREBASE_STORAGE_BUCKET", "lugn-trygg-53d75.firebasestorage.app")

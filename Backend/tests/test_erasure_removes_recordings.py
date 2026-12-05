@@ -41,9 +41,10 @@ def test_the_folder_is_matched_whole_so_another_users_files_are_not_touched():
     with patch.object(pr, '_storage', return_value=storage):
         pr.delete_user_files('user-1')
 
-    # 'users/user-1' without the slash would also match users/user-10/...
+    # 'users/user-1' without the slash would also match users/user-10/...;
+    # the old root-level recordings end the uid with '_' for the same reason.
     for call in storage.bucket.return_value.list_blobs.call_args_list:
-        assert call.kwargs['prefix'].endswith('user-1/')
+        assert call.kwargs['prefix'].endswith(('user-1/', 'user-1_'))
 
 
 def test_a_purge_deletes_the_files_before_any_document():
