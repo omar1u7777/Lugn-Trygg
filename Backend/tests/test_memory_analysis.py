@@ -62,8 +62,10 @@ def test_unreadable_photo_falls_back_to_neutral():
 def test_memory_combines_text_and_photos():
     result = _analyze_multimodal_memory(content=HAPPY, audio_data=None, photos=[{'analysis': {'emotion': 'calm'}}])
 
+    # The photo's guessed emotion is kept with the photo but does not vote:
+    # only the words decide how the memory felt.
     assert result['sentiment_score'] > 0
-    assert result['emotions']['calm'] == 0.5
+    assert 'calm' not in result['emotions']
     assert result['photo_insights'] == [{'emotion': 'calm'}]
     assert result['primary_emotion'] in result['emotions']
 
@@ -71,7 +73,9 @@ def test_memory_combines_text_and_photos():
 def test_memory_with_only_photos():
     result = _analyze_multimodal_memory(content='', audio_data=None, photos=[{'analysis': {'emotion': 'calm'}}])
 
-    assert result['primary_emotion'] == 'calm'
+    # Without words there is no feeling to report; the colours of a photo
+    # are not one.
+    assert result['primary_emotion'] == 'neutral'
     assert result['sentiment_score'] == 0
 
 
