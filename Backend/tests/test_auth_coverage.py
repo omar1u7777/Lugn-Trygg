@@ -1095,10 +1095,6 @@ class TestAuthRoutes:
                                 json={})
         assert resp.status_code == 400
 
-    def test_export_data(self):
-        resp = self.client.get("/api/auth/export-data",
-                               headers=self.auth_headers)
-        assert resp.status_code == 200
 
     def test_delete_account_wrong_user(self):
         resp = self.client.delete("/api/auth/delete-account/otheruser12345678901",

@@ -52,11 +52,6 @@ interface ApiError {
   error?: string;
 }
 
-interface ExportDataResponse {
-  success: boolean;
-  filename: string;
-}
-
 // Custom error class for authentication errors
 class AuthError extends Error {
   constructor(message: string, public statusCode?: number, public originalError?: unknown) {
@@ -456,52 +451,6 @@ export const verifyTwoFactor = async (pendingToken: string, code: string): Promi
 };
 
 // Account Management Functions
-
-/**
- * Extracts filename from Content-Disposition header
- * @param contentDisposition - Header value
- * @returns Extracted filename or default
- */
-const extractFilename = (contentDisposition: string | undefined): string => {
-  if (!contentDisposition) return "user_data.json";
-
-  const match = contentDisposition.match(/filename="(.+)"/);
-  return match && match[1] ? match[1] : "user_data.json";
-};
-
-/**
- * Exports user data for download
- * @returns Promise resolving to export result with filename
- * @throws AuthError if data export fails
- */
-export const exportUserData = async (): Promise<ExportDataResponse> => {
-  try {
-    const response = await api.get(API_ENDPOINTS.AUTH.EXPORT_DATA, {
-      responseType: "blob"
-    });
-
-    const isBlob = response.data instanceof Blob || Object.prototype.toString.call(response.data) === '[object Blob]';
-    if (!isBlob) {
-      throw new AuthError("Invalid response data for export");
-    }
-
-    const url = window.URL.createObjectURL(response.data);
-    const link = document.createElement("a");
-    link.href = url;
-
-    const filename = extractFilename(response.headers["content-disposition"]);
-
-    link.setAttribute("download", filename);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.URL.revokeObjectURL(url);
-
-    return { success: true, filename };
-  } catch (error: unknown) {
-    throw createAuthError(error, "Data export failed");
-  }
-};
 
 /**
  * Deletes user account permanently

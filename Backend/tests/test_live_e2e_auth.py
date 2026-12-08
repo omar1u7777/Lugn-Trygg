@@ -464,16 +464,7 @@ class TestConsentGet:
         _sleep()
 
 
-# ─── 16. Export Data (GDPR) ──────────────────────────────────────────────────
 
-class TestExportData:
-    """GET /api/v1/auth/export-data"""
-
-    def test_24_export_data_requires_auth(self):
-        """Export data without auth should fail."""
-        resp = requests.get(_url("/export-data"), timeout=REQUEST_TIMEOUT)
-        assert resp.status_code in (401, 403), f"Expected auth error: {resp.status_code}"
-        _sleep()
 
 
 # ─── 17. Delete Account ──────────────────────────────────────────────────────
@@ -540,13 +531,6 @@ class TestAuthenticatedFlow:
         assert resp.status_code in (200, 201, 400, 422), f"Update consent failed: {resp.status_code} - {resp.text[:300]}"
         _sleep()
 
-    def test_29_authenticated_export_data(self):
-        """Export user data with auth should return data or accepted."""
-        resp = requests.get(_url("/export-data"),
-            headers=_headers(), timeout=REQUEST_TIMEOUT)
-        
-        assert resp.status_code in (200, 202), f"Export data failed: {resp.status_code} - {resp.text[:300]}"
-        _sleep()
 
     def test_30_authenticated_setup_2fa(self):
         """Setup 2FA with auth should return TOTP secret or QR code."""

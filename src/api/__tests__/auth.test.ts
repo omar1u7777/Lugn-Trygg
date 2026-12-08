@@ -23,7 +23,6 @@ vi.mock('@/api/constants', () => ({
       CHANGE_PASSWORD: '/api/v1/auth/change-password',
       SETUP_2FA: '/api/v1/auth/2fa/setup',
       VERIFY_2FA_SETUP: '/api/v1/auth/2fa/verify',
-      EXPORT_DATA: '/api/v1/auth/export',
       DELETE_ACCOUNT: '/api/v1/auth/delete',
       CSRF_TOKEN: '/api/v1/auth/csrf-token',
     },
@@ -65,7 +64,6 @@ import {
   changePassword,
   setup2FA,
   verify2FASetup,
-  exportUserData,
   deleteAccount,
   csrfManager,
 } from '../auth';
@@ -467,66 +465,6 @@ describe('createAuthError branches', () => {
     } catch (e) {
       expect((e as Error).message).toContain('Plain error message');
     }
-  });
-});
-
-describe('exportUserData', () => {
-  beforeEach(() => vi.clearAllMocks());
-
-  it('downloads blob and returns success with filename from header', async () => {
-    mockApi.get.mockReset();
-    const blob = new Blob(['{}'], { type: 'application/json' });
-    mockApi.get.mockResolvedValueOnce({
-      data: blob,
-      headers: { 'content-disposition': 'attachment; filename="my_data.json"' },
-    });
-
-    // Mock URL and DOM utilities
-    const createObjectURL = vi.fn().mockReturnValue('blob:http://localhost/abc');
-    const revokeObjectURL = vi.fn();
-    Object.defineProperty(window, 'URL', {
-      value: { createObjectURL, revokeObjectURL },
-      writable: true,
-    });
-
-    const result = await exportUserData();
-    expect(result.success).toBe(true);
-    expect(result.filename).toBe('my_data.json');
-  });
-
-  it('uses default filename when content-disposition has no filename', async () => {
-    mockApi.get.mockReset();
-    const blob = new Blob(['{}'], { type: 'application/json' });
-    mockApi.get.mockResolvedValueOnce({
-      data: blob,
-      headers: {},
-    });
-
-    const createObjectURL = vi.fn().mockReturnValue('blob:http://localhost/abc');
-    const revokeObjectURL = vi.fn();
-    Object.defineProperty(window, 'URL', {
-      value: { createObjectURL, revokeObjectURL },
-      writable: true,
-    });
-
-    const result = await exportUserData();
-    expect(result.filename).toBe('user_data.json');
-  });
-
-  it('throws when response data is not a Blob', async () => {
-    mockApi.get.mockReset();
-    mockApi.get.mockResolvedValueOnce({
-      data: { notABlob: true },
-      headers: {},
-    });
-
-    await expect(exportUserData()).rejects.toThrow();
-  });
-
-  it('throws on API error', async () => {
-    mockApi.get.mockReset();
-    mockApi.get.mockRejectedValueOnce(new Error('Network error'));
-    await expect(exportUserData()).rejects.toThrow('Network error');
   });
 });
 

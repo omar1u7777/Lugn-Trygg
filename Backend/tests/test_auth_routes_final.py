@@ -94,7 +94,6 @@ class TestAuthRoutesOptions:
             ("change_password", (None,)),
             ("setup_2fa", ()),
             ("verify_2fa_setup", ()),
-            ("export_user_data", ()),
             ("delete_account", (TEST_USER_ID,)),
         ],
     )
@@ -130,7 +129,6 @@ class TestAuthRoutesOuterExceptions:
             ("change_password", (None,), "POST"),
             ("update_consent", (None,), "POST"),
             ("get_consent", (TEST_USER_ID,), "GET"),
-            ("export_user_data", (), "GET"),
             ("delete_account", (TEST_USER_ID,), "DELETE"),
         ],
     )
@@ -430,41 +428,6 @@ class TestAuthRoutesRemainingBranches:
         status = response[1] if isinstance(response, tuple) else response.status_code
         assert status == 500
 
-    def test_export_user_data_with_subcollections(self):
-        """Lines 1302-1304, 1311-1313, 1320-1322, 1329-1331, 1338-1340: subcollection loops."""
-        original = _unwrap(auth_routes_module.export_user_data)
-        user_doc = _mock_user_doc({"email": "t@t.com", "name": "T"})
-
-        def _collection(name):
-            coll = MagicMock()
-            doc_ref = MagicMock()
-            doc_ref.get.return_value = user_doc
-            doc_ref.update.return_value = None
-            doc_ref.set.return_value = None
-            sub_doc = MagicMock()
-            sub_doc.id = "doc1"
-            sub_doc.to_dict.return_value = {"x": 1}
-            sub_coll = MagicMock()
-            sub_coll.limit.return_value = sub_coll
-            sub_coll.stream.return_value = [sub_doc]
-            doc_ref.collection.return_value = sub_coll
-            coll.document.return_value = doc_ref
-            coll.where.return_value = coll
-            coll.limit.return_value = coll
-            coll.get.return_value = []
-            coll.stream.return_value = []
-            return coll
-
-        mock_db = MagicMock()
-        mock_db.collection = MagicMock(side_effect=_collection)
-        with self.app.test_request_context(
-            "/api/v1/auth/export-data", method="GET"
-        ):
-            g.user_id = TEST_USER_ID
-            with patch("src.firebase_config.db", mock_db):
-                response = original()
-        status = response.status_code if hasattr(response, "status_code") else response[1]
-        assert status == 200
 
     def test_delete_account_invalid_user_id(self):
         """Line 1372: delete_account returns bad_request for invalid user_id."""
