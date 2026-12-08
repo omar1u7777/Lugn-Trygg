@@ -314,7 +314,7 @@ class TestMoodForecast:
         moods = [_make_mood_doc()] * 20
         _mock_user_subcollections(mock_db, moods_stream=moods, extra_sub="forecasts")
 
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = self._SKLEARN_RESULT
+        mock_ai.predictive_mood_analytics.return_value = self._SKLEARN_RESULT
 
         resp = client.post(
             "/api/v1/ai/forecast",
@@ -355,7 +355,7 @@ class TestMoodForecast:
     def test_forecast_days_ahead_clamped_high(self, mock_ai, client, mock_db):
         """days_ahead=100 is clamped to 30."""
         _mock_user_subcollections(mock_db, extra_sub="forecasts")
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = self._SKLEARN_RESULT
+        mock_ai.predictive_mood_analytics.return_value = self._SKLEARN_RESULT
 
         resp = client.post(
             "/api/v1/ai/forecast",
@@ -370,7 +370,7 @@ class TestMoodForecast:
     def test_forecast_days_ahead_clamped_low(self, mock_ai, client, mock_db):
         """days_ahead=-5 is clamped to 1."""
         _mock_user_subcollections(mock_db, extra_sub="forecasts")
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = self._SKLEARN_RESULT
+        mock_ai.predictive_mood_analytics.return_value = self._SKLEARN_RESULT
 
         resp = client.post(
             "/api/v1/ai/forecast",
@@ -385,7 +385,7 @@ class TestMoodForecast:
     def test_forecast_days_ahead_non_integer_defaults_to_7(self, mock_ai, client, mock_db):
         """Non-parseable string falls through to default 7."""
         _mock_user_subcollections(mock_db, extra_sub="forecasts")
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = self._SKLEARN_RESULT
+        mock_ai.predictive_mood_analytics.return_value = self._SKLEARN_RESULT
 
         resp = client.post(
             "/api/v1/ai/forecast",
@@ -400,7 +400,7 @@ class TestMoodForecast:
     def test_forecast_default_days_ahead_is_7(self, mock_ai, client, mock_db):
         """Omitting days_ahead entirely defaults to 7."""
         _mock_user_subcollections(mock_db, extra_sub="forecasts")
-        mock_ai.predictive_mood_forecasting_sklearn.return_value = self._SKLEARN_RESULT
+        mock_ai.predictive_mood_analytics.return_value = self._SKLEARN_RESULT
 
         resp = client.post(
             "/api/v1/ai/forecast",
@@ -416,7 +416,6 @@ class TestMoodForecast:
         moods = [_make_mood_doc()] * 5
         _mock_user_subcollections(mock_db, moods_stream=moods, extra_sub="forecasts")
 
-        mock_ai.predictive_mood_forecasting_sklearn.side_effect = Exception("Model error")
         mock_ai.predictive_mood_analytics.return_value = self._FALLBACK_RESULT
 
         resp = client.post(

@@ -229,8 +229,11 @@ class RAGService:
     def __init__(self):
         logger.info("🧠 Initializing RAG Service...")
         self.vector_store = VectorStore()
-        if not self.vector_store.retrieval_enabled:
-            # One clear signal at startup instead of silent per-message waste.
+        if not self.vector_store.retrieval_enabled and not SENTENCE_TRANSFORMERS_AVAILABLE:
+            # Production has no sentence-transformers by design: expected, not an incident.
+            logger.warning("RAG retrieval is off: sentence-transformers is not installed")
+        elif not self.vector_store.retrieval_enabled:
+            # The library is there but the model did not load: that is an incident.
             from src.utils.telemetry import telemetry
             telemetry.degraded(
                 feature="rag_retrieval",

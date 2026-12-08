@@ -387,9 +387,10 @@ def delete_user_data(user_id: str):
 
 
 # Where a person's files are kept in the bucket: voice logs, and the photos
-# and recordings of their memories. The trailing slash matters: without it the
-# prefix for user-1 also matches user-10.
-USER_FILE_PREFIXES = ('users/{user_id}/', 'memories/{user_id}/')
+# and recordings of their memories, and the old audio memories stored in the
+# bucket root as "memories_<uid>_<time>.mp3". The trailing "/" or "_" matters:
+# without it the prefix for user-1 also matches user-10.
+USER_FILE_PREFIXES = ('users/{user_id}/', 'memories/{user_id}/', 'memories_{user_id}_')
 
 
 def _storage():

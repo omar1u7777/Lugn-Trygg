@@ -114,7 +114,7 @@ def mock_ai_services(mocker):
                 "sentiment": "NEUTRAL",
                 "score": 0.0,
             }),
-            predictive_mood_forecasting_sklearn=Mock(return_value={
+            predictive_mood_analytics=Mock(return_value={
                 "forecast": {
                     "daily_predictions": [0.6] * 7,
                     "average_forecast": 0.6,
@@ -1695,7 +1695,6 @@ def test_predictive_forecast_both_ai_failures(client, mocker, auth_csrf_headers)
     moods.order_by.return_value = MagicMock(stream=Mock(return_value=docs))
 
     mock_ai = Mock()
-    mock_ai.predictive_mood_forecasting_sklearn.side_effect = Exception("sklearn failed")
     mock_ai.predictive_mood_analytics.side_effect = Exception("analytics failed")
     mocker.patch("src.routes.mood_routes._get_ai_services_module", return_value=SimpleNamespace(ai_services=mock_ai))
 
@@ -1929,7 +1928,7 @@ def test_predictive_forecast_with_insights(client, mocker, auth_csrf_headers, mo
     moods.order_by.return_value = MagicMock(stream=Mock(return_value=docs))
 
     ai_services = mock_ai_services
-    ai_services.predictive_mood_forecasting_sklearn.return_value = {
+    ai_services.predictive_mood_analytics.return_value = {
         "forecast_scores": [7, 7, 7],
         "trend": "stable",
         "confidence": 0.8,

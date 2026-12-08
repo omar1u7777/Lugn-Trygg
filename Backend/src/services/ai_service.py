@@ -98,16 +98,14 @@ class AIServices:
         # can still call any delegated method.
         self.google_nlp_available = self._check_google_nlp()
 
-        # [B4] Eager production check — warn immediately at startup if OpenAI is unconfigured.
-        # OpenAI is optional in dev but strongly recommended in production for full AI quality.
-        if _IS_PRODUCTION and not os.getenv('OPENAI_API_KEY'):
+        # [B4] Say at startup when production has no language model at all.
+        # Chat uses Azure OpenAI when its key and endpoint are set, else OpenAI.
+        azure = os.getenv('AZURE_OPENAI_API_KEY') and os.getenv('AZURE_OPENAI_ENDPOINT')
+        if _IS_PRODUCTION and not (azure or os.getenv('OPENAI_API_KEY')):
             logger.warning(
-                "[B4] OPENAI_API_KEY is not set in this PRODUCTION environment. "
-                "The following features will degrade gracefully but have significantly reduced quality: "
-                "(1) /ai/story — returns static template text instead of GPT-generated stories; "
-                "(2) /ai/forecast — falls back to basic trend analysis instead of GPT forecast; "
-                "(3) AI chat — uses keyword-matching instead of GPT responses. "
-                "Set OPENAI_API_KEY to restore full AI functionality."
+                "[B4] No AI provider is configured in production (neither AZURE_OPENAI_API_KEY "
+                "with AZURE_OPENAI_ENDPOINT, nor OPENAI_API_KEY): chat, stories and forecasts "
+                "use their fallbacks."
             )
 
         logger.info(f"🤖 AI Services initialized - Google NLP: {self.google_nlp_available}, OpenAI: lazy loaded")
