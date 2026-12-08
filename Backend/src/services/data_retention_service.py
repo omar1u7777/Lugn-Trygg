@@ -542,6 +542,39 @@ class DataRetentionService:
             'collections': collections
         }
 
+    def _expired_memories(self, user_id: str, cutoff_date: datetime) -> list:
+        """The person's memories older than the cutoff.
+
+        Memories are kept in the top-level 'memories' collection. The journal
+        page stores created_at as a Firestore timestamp, the old audio upload
+        as an ISO string, and Firestore compares only like with like.
+        """
+        found = {}
+        for cutoff in (cutoff_date, cutoff_date.isoformat()):
+            query = db.collection('memories').where(filter=FieldFilter('user_id', '==', user_id)) \
+                .where(filter=FieldFilter('created_at', '<', cutoff))  # type: ignore
+            for doc in query.stream(retry=self.QUERY_RETRY, timeout=self.QUERY_TIMEOUT_SECONDS):
+                found[doc.id] = doc
+        return list(found.values())
+
+    def _delete_expired_memories(self, user_id: str, cutoff_date: datetime) -> int:
+        """Delete old memories and every file they name."""
+        from firebase_admin import storage
+
+        from src.utils.memory_files import memory_files
+
+        docs = self._expired_memories(user_id, cutoff_date)
+        if not docs:
+            return 0
+        bucket = storage.bucket()
+        for doc in docs:
+            for path in memory_files(doc.to_dict() or {}, user_id):
+                blob = bucket.blob(path)
+                if blob.exists():
+                    blob.delete()
+            doc.reference.delete()
+        return len(docs)
+
     def _delete_expired_data(self, user_id: str, collection_name: str, retention_days: int) -> int:
         """Delete data older than retention period for a specific collection"""
         cutoff_date = datetime.now(UTC) - timedelta(days=retention_days)
@@ -550,8 +583,11 @@ class DataRetentionService:
         deleted_count = 0
 
         try:
-            if collection_name in ['moods', 'memories', 'chat_sessions', 'ai_conversations',
-                                 'conversations', 'wellness_activities', 'achievements']:
+            if collection_name == 'memories':
+                deleted_count = self._delete_expired_memories(user_id, cutoff_date)
+
+            elif collection_name in ['moods', 'chat_sessions', 'ai_conversations',
+                                     'conversations', 'wellness_activities', 'achievements']:
                 # Subcollections under users/{user_id}/collection_name
                 collection_ref = db.collection('users').document(user_id).collection(collection_name)  # type: ignore
 
@@ -713,8 +749,11 @@ class DataRetentionService:
         cutoff_iso = cutoff_date.isoformat()
 
         try:
-            if collection_name in ['moods', 'memories', 'chat_sessions', 'ai_conversations',
-                                 'conversations', 'wellness_activities', 'achievements']:
+            if collection_name == 'memories':
+                return len(self._expired_memories(user_id, cutoff_date))
+
+            if collection_name in ['moods', 'chat_sessions', 'ai_conversations',
+                                   'conversations', 'wellness_activities', 'achievements']:
                 collection_ref = db.collection('users').document(user_id).collection(collection_name)  # type: ignore
                 old_docs = collection_ref.where(filter=FieldFilter('timestamp', '<', cutoff_iso)).stream(retry=self.QUERY_RETRY, timeout=self.QUERY_TIMEOUT_SECONDS)
                 return len(list(old_docs))
