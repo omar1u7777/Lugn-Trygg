@@ -5,7 +5,7 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import requests
-from flask import Blueprint, Response, g, jsonify, make_response, request
+from flask import Blueprint, Response, g, make_response, request
 
 from ..firebase_config import db
 from ..middleware.validation import validate_request
