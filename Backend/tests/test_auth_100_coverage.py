@@ -1490,31 +1490,9 @@ class TestExportDataRouteCoverage:
         self.client = client
         self.headers = auth_headers
 
-    def test_export_options(self):
-        resp = self.client.options("/api/auth/export-data")
-        assert resp.status_code == 204
 
-    def test_export_db_none(self):
-        with patch("src.firebase_config.db", None):
-            resp = self.client.get("/api/auth/export-data", headers=self.headers)
-        assert resp.status_code in (500, 503)
 
-    def test_export_success_with_data(self):
-        mock_db = _mock_db_with_user({
-            "email": "t@t.com", "name": "T",
-            "password": "should_be_stripped",
-            "temp_2fa_secret": "should_be_stripped",
-        })
-        with patch("src.firebase_config.db", mock_db):
-            resp = self.client.get("/api/auth/export-data", headers=self.headers)
-        assert resp.status_code in (200, 500)
 
-    def test_export_db_exception(self):
-        mock_db = MagicMock()
-        mock_db.collection.side_effect = Exception("DB fail")
-        with patch("src.firebase_config.db", mock_db):
-            resp = self.client.get("/api/auth/export-data", headers=self.headers)
-        assert resp.status_code == 500
 
 
 class TestDeleteAccountRouteCoverage:
@@ -1966,10 +1944,6 @@ class TestRouteDbNoneBranches:
                                               headers=self.headers, json={"password": "pass"})
         assert resp.status_code in (500, 503)
 
-    def test_export_data_db_none_branch(self):
-        with patch("src.firebase_config.db", None):
-            resp = self.client.get("/api/auth/export-data", headers=self.headers)
-        assert resp.status_code in (500, 503)
 
 
 # ── auth_routes.py: 2FA verify success path (lines 395-415) ──
@@ -2918,11 +2892,6 @@ class TestJwtRequiredDecorator:
                          headers={"Authorization": "Bearer invalid.token.here"})
         assert resp.status_code in (401, 200)
 
-    def test_valid_token_passes(self, client, auth_headers):
-        """Line 583-585: set g.user_id and proceed"""
-        resp = client.get("/api/auth/export-data", headers=auth_headers)
-        # Will proceed past jwt_required (may fail later but not 401)
-        assert resp.status_code != 401
 
 
 # ── auth_service.py: generate_webauthn_challenge exception (617-619) ──

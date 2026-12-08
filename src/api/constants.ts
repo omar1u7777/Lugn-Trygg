@@ -21,7 +21,6 @@ export const API_ENDPOINTS = {
     SETUP_2FA: '/api/v1/auth/setup-2fa',
     VERIFY_2FA: '/api/v1/auth/verify-2fa',
     VERIFY_2FA_SETUP: '/api/v1/auth/verify-2fa-setup',
-    EXPORT_DATA: '/api/v1/auth/export-data',
     DELETE_ACCOUNT: '/api/v1/auth/delete-account',
     CSRF_TOKEN: '/api/v1/dashboard/csrf-token',
   } as const,

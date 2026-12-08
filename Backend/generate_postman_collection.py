@@ -196,7 +196,6 @@ authed_folder = {
         ),
         item(
             "Export User Data (GDPR)",
-            req("GET", "/api/v1/auth/export-data"),
             test_script([
                 "pm.test('Export data returns 200', function() {",
                 "  pm.expect(pm.response.code).to.equal(200);",
