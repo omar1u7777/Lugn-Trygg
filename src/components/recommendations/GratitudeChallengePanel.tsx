@@ -8,7 +8,8 @@ export interface GratitudeChallengePanelProps {
   /** What the person wrote, by day. */
   entries: Record<number, string[]>;
   isSaving: boolean;
-  getPrompt: (day: number) => string;
+  /** The day's question; undefined past the seventh day. */
+  getPrompt: (day: number) => string | undefined;
   onEntriesChange: (entries: Record<number, string[]>) => void;
   onStart: () => void;
   /** Save today's lines and move to the next day. */
