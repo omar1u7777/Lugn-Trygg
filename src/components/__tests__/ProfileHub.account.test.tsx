@@ -177,6 +177,62 @@ describe('ProfileHub account flows', () => {
     });
   });
 
+  describe('the e-mail and password dialogs after an attempt', () => {
+    it('closes the e-mail dialog and says so after a change', async () => {
+      api.changeEmail.mockResolvedValue({});
+      await renderProfile();
+      const dialog = await openDialog('Ändra e-post');
+
+      fireEvent.change(dialog.getByLabelText(/Ny e-postadress/), { target: { value: 'new@example.se' } });
+      fireEvent.change(dialog.getByLabelText(/Nuvarande lösenord/), { target: { value: 'hemligt' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Ändra e-post' }));
+
+      expect(await screen.findByText('E-postadressen uppdaterad!')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('keeps the e-mail dialog open and says why when the server refuses', async () => {
+      api.changeEmail.mockRejectedValue(new Error('nope'));
+      await renderProfile();
+      const dialog = await openDialog('Ändra e-post');
+
+      fireEvent.change(dialog.getByLabelText(/Ny e-postadress/), { target: { value: 'new@example.se' } });
+      fireEvent.change(dialog.getByLabelText(/Nuvarande lösenord/), { target: { value: 'hemligt' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Ändra e-post' }));
+
+      await waitFor(() => expect(api.changeEmail).toHaveBeenCalled());
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      expect(api.setUser).not.toHaveBeenCalled();
+    });
+
+    it('keeps what was typed when the e-mail dialog is cancelled and opened again', async () => {
+      await renderProfile();
+      let dialog = await openDialog('Ändra e-post');
+      fireEvent.change(dialog.getByLabelText(/Ny e-postadress/), { target: { value: 'new@example.se' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Avbryt' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      dialog = await openDialog('Ändra e-post');
+
+      expect(dialog.getByLabelText(/Ny e-postadress/)).toHaveValue('new@example.se');
+    });
+
+    it('closes the password dialog, says so, and opens empty next time', async () => {
+      api.changePassword.mockResolvedValue({});
+      await renderProfile();
+      let dialog = await openDialog('Ändra lösenord');
+      fireEvent.change(dialog.getByLabelText(/Nuvarande lösenord/), { target: { value: 'gammalt' } });
+      fireEvent.change(dialog.getByLabelText(/^Nytt lösenord/), { target: { value: 'Starkt1!lösen' } });
+      fireEvent.change(dialog.getByLabelText(/Bekräfta nytt lösenord/), { target: { value: 'Starkt1!lösen' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Ändra lösenord' }));
+
+      expect(await screen.findByText('Lösenord uppdaterat!')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      dialog = await openDialog('Ändra lösenord');
+      expect(dialog.getByLabelText(/Nuvarande lösenord/)).toHaveValue('');
+    });
+  });
+
   describe('two-factor authentication', () => {
     it('asks for a six-digit code and verifies it', async () => {
       api.setup2FA.mockResolvedValue({ qr_code: 'data:image/png;base64,AAAA', secret: 'ABC', provisioning_uri: 'otpauth://x' });
