@@ -209,13 +209,13 @@ export const PomodoroPanel: React.FC<PomodoroPanelProps> = ({
             {t('recommendations.pomodoro.recentSessions', '📊 Senaste Sessioner')}
           </h4>
           <div className="space-y-2 max-h-32 overflow-y-auto">
-            {history.slice(0, 5).map((session, idx) => (
-              <div key={`${session.date}-${idx}`} className="flex justify-between text-xs">
+            {history.slice(0, 5).map((entry, idx) => (
+              <div key={`${entry.date}-${idx}`} className="flex justify-between text-xs">
                 <span className="text-gray-600 dark:text-gray-400">
-                  {session.type === 'work' ? '🍅' : '☕'} Session {session.sessionNumber}
+                  {entry.type === 'work' ? '🍅' : '☕'} Session {entry.sessionNumber}
                 </span>
                 <span className="text-gray-500 dark:text-gray-500">
-                  {session.workDuration || session.breakDuration}min • {new Date(session.date).toLocaleTimeString(i18n.language)}
+                  {entry.workDuration || entry.breakDuration}min • {new Date(entry.date).toLocaleTimeString(i18n.language)}
                 </span>
               </div>
             ))}

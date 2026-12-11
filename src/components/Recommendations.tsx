@@ -22,6 +22,7 @@ import { PMRExercise } from './recommendations/PMRExercise';
 import { MeditationSession } from './recommendations/MeditationSession';
 import { JournalingPrompt } from './recommendations/JournalingPrompt';
 import { PomodoroPanel, type PomodoroHistoryEntry } from './recommendations/PomodoroPanel';
+import { GratitudeChallengePanel } from './recommendations/GratitudeChallengePanel';
 import { usePomodoro } from '../hooks/usePomodoro';
 import { useGratitude } from '../hooks/useGratitude';
 import { useUserProgress } from '../hooks/useUserProgress';
@@ -450,6 +451,17 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
 
   const startGratitudeChallenge = () => {
     startGratitudeLogic();
+  };
+
+  const handleSaveGratitudeDay = () => {
+    const currentEntries = gratitudeEntries[gratitudeDay] || [];
+    if (currentEntries.filter(e => e.trim()).length >= 3) {
+      void saveGratitudeEntry(gratitudeDay, currentEntries).then(() => {
+        nextGratitudeDay();
+      });
+    } else {
+      announceToScreenReader(t('recommendations.announce.gratitudeMinThree', 'Skriv minst 3 saker du är tacksam för'), 'assertive');
+    }
   };
 
   // Pomodoro functions provided by usePomodoro hook
@@ -1316,169 +1328,17 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
 
               {/* Interactive Gratitude Challenge */}
               {selectedRecommendation.id === 'generic-1' && (
-                <div className="bg-linear-to-br from-orange-50 to-yellow-100 dark:from-orange-900/20 dark:to-yellow-900/20 rounded-lg p-6 mb-4 border-2 border-orange-200 dark:border-orange-800">
-                  <h3 className="font-semibold text-gray-900 dark:text-white mb-4 text-center">
-                    {t('recommendations.gratitude.title', '🙏 7-Dagars Tacksamhetsutmaning')}
-                  </h3>
-
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 text-center">
-                    {t('recommendations.gratitude.description', 'Utveckla en mer positiv syn genom att skriva ner tre saker du är tacksam för varje dag.')}
-                  </p>
-
-                  {/* Progress Indicator */}
-                  <div className="flex justify-center mb-6">
-                    <div className="flex items-center space-x-1">
-                      {Array.from({ length: 7 }, (_, i) => (
-                        <div
-                          key={i + 1}
-                          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm transition-all duration-300 ${i + 1 <= gratitudeDay && (gratitudeEntries[i + 1]?.length || 0) >= 3
-                            ? 'bg-green-500 text-white shadow-lg'
-                            : i + 1 === gratitudeDay && isGratitudeChallengeActive
-                              ? 'bg-orange-500 text-white animate-pulse shadow-lg'
-                              : 'bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-300'
-                            } `}
-                        >
-                          {i + 1}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Daily Gratitude Entry */}
-                  {isGratitudeChallengeActive && (
-                    <div className="space-y-4">
-                      <div className="text-center">
-                        <h4 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                          {t('recommendations.gratitude.day', 'Dag {{day}}: {{prompt}}', { day: gratitudeDay, prompt: getGratitudePrompts(gratitudeDay) })}
-                        </h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          {t('recommendations.gratitude.writeThree', 'Skriv ner minst 3 saker du är tacksam för idag')}
-                        </p>
-                      </div>
-
-                      {/* Gratitude Input */}
-                      <div className="space-y-3">
-                        {[0, 1, 2].map((index) => (
-                          <div key={index} className="relative">
-                            <input
-                              type="text"
-                              placeholder={t('recommendations.gratitude.placeholder', 'Tacksam sak {{index}}...', { index: index + 1 })}
-                              value={gratitudeEntries[gratitudeDay]?.[index] || ''}
-                              onChange={(e) => {
-                                const currentEntries = gratitudeEntries[gratitudeDay] || ['', '', ''];
-                                currentEntries[index] = e.target.value;
-                                setGratitudeEntries({
-                                  ...gratitudeEntries,
-                                  [gratitudeDay]: currentEntries
-                                });
-                              }}
-                              className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                            />
-                            {gratitudeEntries[gratitudeDay]?.[index] && (
-                              <div className="absolute right-3 top-3 text-green-500">
-                                ✓
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Previous Days Summary */}
-                      {Object.keys(gratitudeEntries).length > 0 && (
-                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
-                          <h5 className="font-semibold text-gray-900 dark:text-white mb-2">
-                            {t('recommendations.gratitude.previousDays', 'Dina tidigare dagar:')}
-                          </h5>
-                          <div className="space-y-2 max-h-32 overflow-y-auto">
-                            {Object.entries(gratitudeEntries)
-                              .filter(([day]) => parseInt(day) < gratitudeDay)
-                              .sort(([a], [b]) => parseInt(b) - parseInt(a))
-                              .slice(0, 3)
-                              .map(([day, entries]) => (
-                                <div key={day} className="text-sm">
-                                  <span className="font-medium text-orange-600 dark:text-orange-400">
-                                    {t('recommendations.gratitude.dayLabel', 'Dag {{day}}:', { day })}
-                                  </span>
-                                  <ul className="ml-4 mt-1 space-y-1">
-                                    {entries.slice(0, 2).map((entry, i) => (
-                                      <li key={i} className="text-gray-600 dark:text-gray-400">
-                                        • {entry}
-                                      </li>
-                                    ))}
-                                    {entries.length > 2 && (
-                                      <li className="text-gray-500 dark:text-gray-500 text-xs">
-                                        {t('recommendations.gratitude.more', '+{{count}} till', { count: entries.length - 2 })}
-                                      </li>
-                                    )}
-                                  </ul>
-                                </div>
-                              ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Encouragement */}
-                      <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg">
-                        <p className="text-sm text-orange-700 dark:text-orange-300 text-center">
-                          {t('recommendations.gratitude.remember', '💡 Kom ihåg: Tacksamhet förändrar hur vi ser på världen. Även små saker kan göra stor skillnad!')}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Control Buttons */}
-                  <div className="flex justify-center gap-3 mt-6">
-                    {!isGratitudeChallengeActive ? (
-                      <button
-                        onClick={startGratitudeChallenge}
-                        className="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-medium rounded-lg transition-colors"
-                      >
-                        {t('recommendations.gratitude.startChallenge', '🚀 Starta Utmaningen')}
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          onClick={() => {
-                            const currentEntries = gratitudeEntries[gratitudeDay] || [];
-                            if (currentEntries.filter(e => e.trim()).length >= 3) {
-                              void saveGratitudeEntry(gratitudeDay, currentEntries).then(() => {
-                                nextGratitudeDay();
-                              });
-                            } else {
-                              announceToScreenReader(t('recommendations.announce.gratitudeMinThree', 'Skriv minst 3 saker du är tacksam för'), 'assertive');
-                            }
-                          }}
-                          className="px-6 py-3 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-400 text-white font-medium rounded-lg transition-colors disabled:cursor-not-allowed"
-                          disabled={(gratitudeEntries[gratitudeDay] || []).filter(e => e.trim()).length < 3 || isSavingGratitude}
-                        >
-                          {isSavingGratitude ? t('recommendations.gratitude.saving', '💾 Sparar...') :
-                            (gratitudeEntries[gratitudeDay] && gratitudeEntries[gratitudeDay].filter(e => e.trim()).length >= 3) ?
-                              t('recommendations.gratitude.dayComplete', '✅ Dag {{day}} Slutförd', { day: gratitudeDay }) :
-                              (gratitudeDay < 7 ? t('recommendations.gratitude.saveDay', 'Spara Dag {{day}} →', { day: gratitudeDay }) : t('recommendations.gratitude.finishChallenge', '🎉 Slutför Utmaningen'))}
-                        </button>
-                        <button
-                          onClick={cancelGratitudeLogic}
-                          className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
-                        >
-                          {t('recommendations.gratitude.cancel', '⏹️ Avbryt')}
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Challenge Complete Celebration */}
-                  {gratitudeDay > 7 && (
-                    <div className="text-center mt-6">
-                      <div className="text-6xl mb-4">🎉</div>
-                      <h4 className="text-xl font-bold text-green-600 dark:text-green-400 mb-2">
-                        {t('recommendations.gratitude.congratsTitle', 'Grattis! Utmaningen är slutförd! 🌟')}
-                      </h4>
-                      <p className="text-gray-700 dark:text-gray-300">
-                        {t('recommendations.gratitude.congratsBody', 'Du har framgångsrikt genomfört 7 dagar av tacksamhetspraxis. Detta är ett viktigt steg mot bättre mental hälsa!')}
-                      </p>
-                    </div>
-                  )}
-                </div>
+                <GratitudeChallengePanel
+                  isActive={isGratitudeChallengeActive}
+                  day={gratitudeDay}
+                  entries={gratitudeEntries}
+                  isSaving={isSavingGratitude}
+                  getPrompt={getGratitudePrompts}
+                  onEntriesChange={setGratitudeEntries}
+                  onStart={startGratitudeChallenge}
+                  onSaveDay={handleSaveGratitudeDay}
+                  onCancel={cancelGratitudeLogic}
+                />
               )}
 
               {/* Interactive Progressive Muscle Relaxation */}
