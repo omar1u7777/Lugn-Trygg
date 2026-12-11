@@ -209,7 +209,10 @@ describe('searching and filtering the recommendations', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Sortering' }), { target: { value: 'duration' } });
 
     expect(screen.getByText(/^Sortering: /)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Återställ filter' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Återställ filter' }));
+
+    expect(screen.queryByText(/^Sortering: /)).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Sortering' })).toHaveValue('rating');
   });
 });
 
