@@ -29,6 +29,8 @@ vi.mock('../../utils/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), 
 vi.mock('../../api/dashboard', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../api/dashboard')>()),
   getWellnessGoals: vi.fn().mockResolvedValue([]),
+  getActivityProgress: vi.fn().mockResolvedValue({ exercisesCompleted: 3, meditationMinutes: 40, articlesRead: 2 }),
+  saveActivityProgress: vi.fn().mockResolvedValue({}),
 }));
 vi.mock('../../api/meditation', () => ({
   saveMeditationSession: vi.fn().mockResolvedValue({}),
@@ -41,6 +43,13 @@ vi.mock('../../api/client', () => {
 });
 
 import Recommendations from '../Recommendations';
+
+const openPage = () =>
+  render(
+    <MemoryRouter initialEntries={['/recommendations']}>
+      <Recommendations userId="u1" wellnessGoals={['fokus', 'tacksamhet']} />
+    </MemoryRouter>,
+  );
 
 const openRecommendation = (id: string) =>
   render(
@@ -134,3 +143,45 @@ describe('the gratitude challenge in its recommendation', () => {
     }
   });
 });
+
+describe('the sections below the recommendations', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('says it is support, not care, and how to reach help', async () => {
+    openPage();
+
+    expect(await screen.findByText('Viktig Information om Mental Hälsa')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ring 1177' })).toHaveAttribute('href', 'tel:1177');
+    expect(screen.getByRole('link', { name: 'Självmordslinjen 90101' })).toHaveAttribute('href', 'tel:90101');
+  });
+
+  it('opens 1177.se in a new tab', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    openPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: '1177.se' }));
+
+    expect(open).toHaveBeenCalledWith('https://www.1177.se', '_blank', 'noopener,noreferrer');
+    open.mockRestore();
+  });
+
+  it('shows the week’s progress from the saved counters', async () => {
+    openPage();
+    const heading = await screen.findByText('Dina Framsteg Denna Vecka');
+    const section = heading.parentElement as HTMLElement;
+
+    expect(await within(section).findByText('3')).toBeInTheDocument();
+    expect(within(section).getByText('40')).toBeInTheDocument();
+    expect(within(section).getByText('2')).toBeInTheDocument();
+    expect(within(section).getByText('43%')).toBeInTheDocument();
+  });
+
+  it('offers the daily reminders from the inspiration card', async () => {
+    openPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /🔔 Aktivera Dagliga Påminnelser/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Dagliga Påminnelser' })).toBeInTheDocument();
+  });
+});
+
