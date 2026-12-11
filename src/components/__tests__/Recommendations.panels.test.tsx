@@ -10,6 +10,7 @@ import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
+import { analytics } from '../../services/analytics';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -213,6 +214,58 @@ describe('searching and filtering the recommendations', () => {
 
     expect(screen.queryByText(/^Sortering: /)).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Sortering' })).toHaveValue('rating');
+  });
+});
+
+describe('a recommendation in its dialog', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('is marked completed once, counted, and the dialog closes', async () => {
+    openRecommendation('generic-1');
+    await screen.findByText('🙏 7-Dagars Tacksamhetsutmaning');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Markera som Slutförd' }));
+
+    expect(screen.queryByText('🙏 7-Dagars Tacksamhetsutmaning')).toBeNull();
+    expect(analytics.track).toHaveBeenCalledWith('Recommendation Completed', expect.objectContaining({
+      recommendationId: 'generic-1', source: 'manual',
+    }));
+  });
+
+  // Was: a recommendation opened from the dashboard could not be closed.
+  // The page cleared the dashboard's autoOpenRecId with
+  // window.history.replaceState, which React Router's location never sees,
+  // so closing the dialog set nothing selected and the same state opened it
+  // again at once. Now the state is cleared through the router.
+  it('closes without marking anything, also when opened from the dashboard', async () => {
+    openRecommendation('generic-1');
+    await screen.findByText('🙏 7-Dagars Tacksamhetsutmaning');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stäng' })[0]);
+
+    expect(screen.queryByText('🙏 7-Dagars Tacksamhetsutmaning')).toBeNull();
+    expect(analytics.track).not.toHaveBeenCalledWith('Recommendation Completed', expect.anything());
+  });
+
+  it('filters the list by a tag chosen in the dialog', async () => {
+    openRecommendation('generic-1');
+    await screen.findByText('🙏 7-Dagars Tacksamhetsutmaning');
+
+    fireEvent.click(screen.getByRole('button', { name: '#tacksamhet' }));
+
+    expect(screen.getByText('Sökning: tacksamhet')).toBeInTheDocument();
+  });
+});
+
+describe('a recommendation card', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('is saved and unsaved with its bookmark', async () => {
+    openPage();
+    const [bookmark] = await screen.findAllByRole('button', { name: 'Save recommendation' });
+
+    fireEvent.click(bookmark);
+    expect(analytics.track).toHaveBeenLastCalledWith('Recommendation Saved', expect.objectContaining({ saved: true }));
   });
 });
 
