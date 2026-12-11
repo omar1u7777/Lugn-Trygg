@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Recommendation } from '../types/recommendation';
 
-type SortBy = 'rating' | 'duration' | 'difficulty';
+export type SortBy = 'rating' | 'duration' | 'difficulty';
 
 export function useRecommendationFilters(recommendations: Recommendation[]) {
   const { t } = useTranslation();
