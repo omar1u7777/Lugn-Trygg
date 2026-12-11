@@ -185,3 +185,31 @@ describe('the sections below the recommendations', () => {
   });
 });
 
+describe('searching and filtering the recommendations', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('narrows the list, says how many are shown, and resets', async () => {
+    openPage();
+    const count = await screen.findByText(/^Visar \d+ av \d+ rekommendationer$/);
+    const total = Number(count.textContent?.match(/av (\d+)/)?.[1]);
+    expect(screen.queryByRole('button', { name: 'Återställ filter' })).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'recommendations.searchPlaceholder' }), { target: { value: 'Pomodoro' } });
+
+    expect(screen.getByText(`Visar 1 av ${total} rekommendationer`)).toBeInTheDocument();
+    expect(screen.getByText('Sökning: Pomodoro')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Återställ filter' }));
+    expect(screen.getByText(`Visar ${total} av ${total} rekommendationer`)).toBeInTheDocument();
+  });
+
+  it('names a chosen sort order', async () => {
+    openPage();
+    await screen.findByText(/^Visar \d+ av \d+ rekommendationer$/);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sortering' }), { target: { value: 'duration' } });
+
+    expect(screen.getByText(/^Sortering: /)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Återställ filter' })).toBeInTheDocument();
+  });
+});
+
