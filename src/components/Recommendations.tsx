@@ -566,11 +566,14 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
       if (rec) {
         setSelectedRecommendation(rec);
         setShowContentModal(true);
-        // Clear state so it doesn't re-open on refresh
-        window.history.replaceState({}, document.title);
+        // Clear the state through the router, so it opens once: neither when
+        // the dialog is closed nor on a reload. window.history.replaceState
+        // left the router's location.state as it was, and closing the dialog
+        // opened it again at once.
+        navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
       }
     }
-  }, [location.state, recommendations, selectedRecommendation, setSelectedRecommendation]);
+  }, [location.state, location.pathname, location.search, navigate, recommendations, selectedRecommendation, setSelectedRecommendation]);
 
   // Notification settings functions are now provided by useNotificationSettings hook
 
