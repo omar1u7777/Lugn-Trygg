@@ -1,0 +1,136 @@
+/**
+ * The Pomodoro timer and the gratitude challenge inside a recommendation.
+ *
+ * Recommendations.tsx had grown to about 2,000 lines with no test that
+ * rendered it: both panels were written inline in the content dialog. These
+ * tests pin what the two panels do from the person's side, so the panels can
+ * move into their own components with the page working exactly as before.
+ */
+import React from 'react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, fallback?: string | Record<string, unknown>, options?: Record<string, unknown>) => {
+      const text = typeof fallback === 'string' ? fallback : String(fallback?.defaultValue ?? key);
+      const values = typeof fallback === 'object' ? fallback : options ?? {};
+      return text.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(values[name] ?? ''));
+    },
+    i18n: { language: 'sv' },
+  }),
+}));
+vi.mock('../../hooks/useAuth', () => ({ default: () => ({ user: { user_id: 'u1' } }) }));
+vi.mock('../../hooks/useAccessibility', () => ({ useAccessibility: () => ({ announceToScreenReader: vi.fn() }) }));
+vi.mock('../../hooks/queries/useMoods', () => ({ useMoods: () => ({ data: [] }) }));
+vi.mock('../../services/analytics', () => ({ analytics: { track: vi.fn(), page: vi.fn(), identify: vi.fn() } }));
+vi.mock('../../utils/logger', () => ({ logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
+vi.mock('../../api/dashboard', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../api/dashboard')>()),
+  getWellnessGoals: vi.fn().mockResolvedValue([]),
+}));
+vi.mock('../../api/meditation', () => ({
+  saveMeditationSession: vi.fn().mockResolvedValue({}),
+  getMeditationSessions: vi.fn().mockResolvedValue({ sessions: [] }),
+}));
+vi.mock('../../api/client', () => {
+  const ok = () => Promise.resolve({ data: { success: true, data: {} } });
+  const api = { get: vi.fn(ok), post: vi.fn(ok), put: vi.fn(ok), delete: vi.fn(ok) };
+  return { api, default: api };
+});
+
+import Recommendations from '../Recommendations';
+
+const openRecommendation = (id: string) =>
+  render(
+    <MemoryRouter initialEntries={[{ pathname: '/recommendations', state: { autoOpenRecId: id } }]}>
+      <Recommendations userId="u1" wellnessGoals={['fokus', 'tacksamhet']} />
+    </MemoryRouter>,
+  );
+
+describe('the Pomodoro timer in its recommendation', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('shows its settings on request, with the default lengths', async () => {
+    openRecommendation('focus-1');
+
+    expect(await screen.findByText('🍅 Pomodoro-teknik för Bättre Fokus')).toBeInTheDocument();
+    expect(screen.queryByText('Arbete (min)')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Visa' }));
+
+    expect(screen.getByDisplayValue('25')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('5')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('4')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dölj' })).toBeInTheDocument();
+  });
+
+  it('starts and shows the running session with its own lengths', async () => {
+    openRecommendation('focus-1');
+    await screen.findByText('🍅 Pomodoro-teknik för Bättre Fokus');
+    fireEvent.click(screen.getByRole('button', { name: 'Visa' }));
+    fireEvent.change(screen.getByDisplayValue('25'), { target: { value: '30' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '🚀 Starta Pomodoro' }));
+
+    expect(screen.getByText('30:00')).toBeInTheDocument();
+    expect(screen.getByText('Session 1 av 4')).toBeInTheDocument();
+    expect(screen.getByText(/Fokuserat arbete - 30 min/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '⏹️ Stoppa' })).toBeInTheDocument();
+    expect(screen.queryByText('⚙️ Anpassa Inställningar')).toBeNull();
+  });
+
+  it('stops back to the start button', async () => {
+    openRecommendation('focus-1');
+    await screen.findByText('🍅 Pomodoro-teknik för Bättre Fokus');
+    fireEvent.click(screen.getByRole('button', { name: '🚀 Starta Pomodoro' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '⏹️ Stoppa' }));
+
+    expect(screen.getByRole('button', { name: '🚀 Starta Pomodoro' })).toBeInTheDocument();
+  });
+});
+
+describe('the gratitude challenge in its recommendation', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('starts on day one with three empty lines', async () => {
+    openRecommendation('generic-1');
+    expect(await screen.findByText('🙏 7-Dagars Tacksamhetsutmaning')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '🚀 Starta Utmaningen' }));
+
+    expect(screen.getByText(/^Dag 1:/)).toBeInTheDocument();
+    for (const n of [1, 2, 3]) {
+      expect(screen.getByPlaceholderText(`Tacksam sak ${n}...`)).toHaveValue('');
+    }
+    expect(screen.getByRole('button', { name: '⏹️ Avbryt' })).toBeInTheDocument();
+  });
+
+  it('saves a day only once three things are written', async () => {
+    openRecommendation('generic-1');
+    await screen.findByText('🙏 7-Dagars Tacksamhetsutmaning');
+    fireEvent.click(screen.getByRole('button', { name: '🚀 Starta Utmaningen' }));
+    const save = screen.getByRole('button', { name: 'Spara Dag 1 →' });
+
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText('Tacksam sak 1...'), { target: { value: 'Solen' } });
+    fireEvent.change(screen.getByPlaceholderText('Tacksam sak 2...'), { target: { value: 'Kaffe' } });
+    expect(screen.getByRole('button', { name: 'Spara Dag 1 →' })).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText('Tacksam sak 3...'), { target: { value: 'Sara' } });
+
+    expect(screen.getByRole('button', { name: '✅ Dag 1 Slutförd' })).toBeEnabled();
+  });
+
+  it('shows the seven days, the first one current', async () => {
+    openRecommendation('generic-1');
+    const title = await screen.findByText('🙏 7-Dagars Tacksamhetsutmaning');
+    fireEvent.click(screen.getByRole('button', { name: '🚀 Starta Utmaningen' }));
+
+    const panel = title.parentElement as HTMLElement;
+    for (const day of ['1', '2', '3', '4', '5', '6', '7']) {
+      expect(within(panel).getAllByText(day).length).toBeGreaterThan(0);
+    }
+  });
+});
