@@ -36,6 +36,7 @@ import { CBTSection } from './recommendations/CBTSection';
 import { DebugPanel } from './recommendations/DebugPanel';
 import { RecommendationCard } from './recommendations/RecommendationCard';
 import { ArticleReader } from './recommendations/ArticleReader';
+import { RecommendationFilters } from './recommendations/RecommendationFilters';
 import { CareDisclaimer, DailyInspiration, WeeklyProgress, SupportResources } from './recommendations/PageSections';
 import {
   EMPTY_WELLNESS_GOALS,
@@ -895,91 +896,24 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
         announceToScreenReader={announceToScreenReader}
       />
 
-      {/* Search and Filter Controls */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 sm:p-6 mb-6 sm:mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Search */}
-          <div className="relative">
-            <input
-              type="text"
-              placeholder={t('recommendations.searchPlaceholder')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label={t('recommendations.searchPlaceholder')}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Category Filter */}
-          <select
-            aria-label={t('recommendations.filter.category', 'Kategori')}
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          >
-            <option value="all">{t('recommendations.filter.allCategories', 'Alla Kategorier')}</option>
-            {categories.filter(cat => cat !== 'all').map(category => (
-              <option key={category} value={category}>{category}</option>
-            ))}
-          </select>
-
-          {/* Sort */}
-          <select
-            aria-label={t('recommendations.filter.sort', 'Sortering')}
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'rating' | 'duration' | 'difficulty')}
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          >
-            <option value="rating">{t('recommendations.sort.rating', 'Sortera efter Betyg')}</option>
-            <option value="duration">{t('recommendations.sort.duration', 'Sortera efter Längd')}</option>
-            <option value="difficulty">{t('recommendations.sort.difficulty', 'Sortera efter Svårighetsgrad')}</option>
-          </select>
-        </div>
-
-        {/* Results Count and Reset */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-gray-700 dark:text-gray-300" aria-live="polite">
-            {t('recommendations.filter.showingCount', 'Visar {{shown}} av {{total}} rekommendationer', { shown: filteredRecommendations.length, total: recommendations.length })}
-          </div>
-          {hasActiveFilters && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedCategory('all');
-                setSortBy('rating');
-              }}
-              className="text-sm font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 underline"
-            >
-              {t('recommendations.filter.reset', 'Återställ filter')}
-            </button>
-          )}
-        </div>
-
-        {hasActiveFilters && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {searchTerm.trim() && (
-              <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-                {t('recommendations.filter.searchLabel', 'Sökning: {{term}}', { term: searchTerm.trim() })}
-              </span>
-            )}
-            {selectedCategory !== 'all' && (
-              <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-                {t('recommendations.filter.categoryLabel', 'Kategori: {{category}}', { category: selectedCategory })}
-              </span>
-            )}
-            {sortBy !== 'rating' && (
-              <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-                {t('recommendations.filter.sortLabel', 'Sortering: {{sort}}', { sort: sortLabel })}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      <RecommendationFilters
+        searchTerm={searchTerm}
+        onSearchTermChange={setSearchTerm}
+        category={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        categories={categories}
+        sortBy={sortBy}
+        onSortByChange={setSortBy}
+        sortLabel={sortLabel}
+        hasActiveFilters={hasActiveFilters}
+        shownCount={filteredRecommendations.length}
+        totalCount={recommendations.length}
+        onReset={() => {
+          setSearchTerm('');
+          setSelectedCategory('all');
+          setSortBy('rating');
+        }}
+      />
 
       {/* Featured Recommendations */}
       {!loading && !error && showFeatured && recommendations.length > 0 && (
