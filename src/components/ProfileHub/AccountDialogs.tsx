@@ -219,7 +219,7 @@ export const ChangePasswordDialog: React.FC<AccountDialogProps & { onChanged: ()
 
 export const TwoFactorSetupDialog: React.FC<AccountDialogProps & {
   /** The QR code from the setup call; until it is there the dialog shows that it is configuring. */
-  qrCode?: string;
+  qrCode?: string | undefined;
   onVerified: () => void;
 }> = ({ open, onClose, qrCode, onVerified, onFailed }) => {
   const { t } = useTranslation();
