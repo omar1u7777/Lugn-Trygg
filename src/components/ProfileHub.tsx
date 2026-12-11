@@ -1,21 +1,20 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
-import { Card, Button, Dialog, DialogHeader, DialogTitle, DialogDescription, DialogContent, DialogFooter, Input, Snackbar } from './ui/tailwind';
+import { Card, Button, Snackbar } from './ui/tailwind';
 import { useTranslation } from 'react-i18next';
 import PrivacySettings from './PrivacySettings';
 import DeleteAccountFlow from './ProfileHub/DeleteAccountFlow';
+import { ChangeEmailDialog, ChangePasswordDialog, TwoFactorSetupDialog } from './ProfileHub/AccountDialogs';
 import PremiumUpsell from './ProfileHub/PremiumUpsell';
-import PasswordStrengthIndicator from './ui/PasswordStrengthIndicator';
 import ScrollableTabs from './ui/ScrollableTabs';
 import { ThemeToggle } from './ui/ThemeToggle';
 import LanguageSwitcher from './LanguageSwitcher';
-import OptimizedImage from './ui/OptimizedImage';
 import useAuth from '../hooks/useAuth';
 import EmergencyContactsEditor from '../features/emergency/EmergencyContactsEditor';
 import { useSubscription } from '../contexts/SubscriptionContext';
 import { useDebouncedSave } from '../hooks/useDebouncedSave';
-import { changeEmail, changePassword, setup2FA, verify2FASetup, deleteAccount } from '../api/api';
+import { setup2FA, deleteAccount } from '../api/api';
 import { getUserProfile, getUserStats, updateUserPreferences } from '../api/users';
 import { getApiErrorMessage } from '../api/errorUtils';
 import { logger } from '../utils/logger';
@@ -151,23 +150,9 @@ const ProfileHub: React.FC = () => {
   const [enable2FAModal, setEnable2FAModal] = useState(false);
   const [deleteAccountModal, setDeleteAccountModal] = useState(false);
 
-  // Form states
-  const [changeEmailForm, setChangeEmailForm] = useState({
-    newEmail: '',
-    password: ''
-  });
-  const [changePasswordForm, setChangePasswordForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
-  const [twoFactorForm, setTwoFactorForm] = useState({
-    code: ''
-  });
-
-  // Loading and error states
-  const [modalLoading, setModalLoading] = useState(false);
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  // While the 2FA setup call runs, before its dialog opens. Each dialog
+  // keeps its own form, errors and loading (ProfileHub/AccountDialogs).
+  const [twoFactorSetupLoading, setTwoFactorSetupLoading] = useState(false);
 
   // 2FA setup data
   const [twoFactorSetup, setTwoFactorSetup] = useState<{
@@ -308,91 +293,8 @@ const ProfileHub: React.FC = () => {
     setSnackbar({ ...snackbar, open: false });
   };
 
-  const validateEmail = (email: string): string | null => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email) return 'E-postadress krävs';
-    if (!emailRegex.test(email)) return 'Ogiltig e-postadress';
-    return null;
-  };
-
-  const handleChangeEmail = async () => {
-    setFormErrors({});
-    const { newEmail, password } = changeEmailForm;
-
-    const emailError = validateEmail(newEmail);
-    if (emailError) {
-      setFormErrors({ newEmail: emailError });
-      return;
-    }
-
-    if (!password) {
-      setFormErrors({ password: 'Nuvarande lösenord krävs' });
-      return;
-    }
-
-    setModalLoading(true);
-    try {
-      await changeEmail(newEmail, password);
-      showSnackbar('E-postadressen uppdaterad!', 'success');
-      setChangeEmailModal(false);
-      setChangeEmailForm({ newEmail: '', password: '' });
-      // Update user in context instead of full page reload
-      if (user) {
-        setUser({ ...user, email: newEmail });
-      }
-    } catch (error: unknown) {
-      showSnackbar(getApiErrorMessage(error, 'Kunde inte ändra e-post'), 'error');
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
-  const validatePasswordFull = (password: string): string | null => {
-    if (!password) return 'Lösenord krävs';
-    if (password.length < 8) return 'Lösenord måste vara minst 8 tecken';
-    if (!/[A-Z]/.test(password)) return 'Lösenord måste innehålla stor bokstav';
-    if (!/[a-z]/.test(password)) return 'Lösenord måste innehålla liten bokstav';
-    if (!/\d/.test(password)) return 'Lösenord måste innehålla siffra';
-    if (!/[!@#$%^&*()_+\-=\[\]{};\':"\\|,.<>\/?]/.test(password)) return 'Lösenord måste innehålla specialtecken';
-    return null;
-  };
-
-  const handleChangePassword = async () => {
-    setFormErrors({});
-    const { currentPassword, newPassword, confirmPassword } = changePasswordForm;
-
-    if (!currentPassword) {
-      setFormErrors({ currentPassword: 'Nuvarande lösenord krävs' });
-      return;
-    }
-
-    // Full validation on submit
-    const passwordError = validatePasswordFull(newPassword);
-    if (passwordError) {
-      setFormErrors({ newPassword: passwordError });
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setFormErrors({ confirmPassword: 'Lösenorden matchar inte' });
-      return;
-    }
-
-    setModalLoading(true);
-    try {
-      await changePassword(currentPassword, newPassword);
-      showSnackbar('Lösenord uppdaterat!', 'success');
-      setChangePasswordModal(false);
-      setChangePasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    } catch (error: unknown) {
-      showSnackbar(getApiErrorMessage(error, 'Kunde inte ändra lösenord'), 'error');
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
   const handleEnable2FA = async () => {
-    setModalLoading(true);
+    setTwoFactorSetupLoading(true);
     try {
       const setupData = await setup2FA();
       setTwoFactorSetup({
@@ -404,33 +306,7 @@ const ProfileHub: React.FC = () => {
     } catch (error: unknown) {
       showSnackbar(getApiErrorMessage(error, 'Kunde inte aktivera 2FA'), 'error');
     } finally {
-      setModalLoading(false);
-    }
-  };
-
-  const handleVerify2FA = async () => {
-    setFormErrors({});
-    const { code } = twoFactorForm;
-
-    if (!code || code.length !== 6 || !/^\d{6}$/.test(code)) {
-      setFormErrors({ code: 'Ange en giltig 6-siffrig kod' });
-      return;
-    }
-
-    setModalLoading(true);
-    try {
-      await verify2FASetup(code);
-      showSnackbar('2FA aktiverat!', 'success');
-      setEnable2FAModal(false);
-      setTwoFactorForm({ code: '' });
-      setTwoFactorSetup(null);
-      if (user) {
-        setUser({ ...user, twoFactorEnabled: true });
-      }
-    } catch (error: unknown) {
-      showSnackbar(getApiErrorMessage(error, 'Kunde inte verifiera 2FA'), 'error');
-    } finally {
-      setModalLoading(false);
+      setTwoFactorSetupLoading(false);
     }
   };
 
@@ -701,11 +577,11 @@ const ProfileHub: React.FC = () => {
                       variant="primary"
                       className="bg-warning-600 hover:bg-warning-700"
                       onClick={handleEnable2FA}
-                      disabled={modalLoading || user?.twoFactorEnabled}
+                      disabled={twoFactorSetupLoading || user?.twoFactorEnabled}
                     >
                       {user?.twoFactorEnabled
                         ? t('profileHub.2faEnabled', '2FA aktiverat')
-                        : modalLoading
+                        : twoFactorSetupLoading
                           ? t('profileHub.configuring')
                           : t('profileHub.enable2FA')}
                     </Button>
@@ -855,159 +731,44 @@ const ProfileHub: React.FC = () => {
         </div>
       </Card>
 
-      {/* Change Email Modal */}
-      <Dialog open={changeEmailModal} onClose={() => setChangeEmailModal(false)}>
-        <DialogHeader onClose={() => setChangeEmailModal(false)}>
-          <DialogTitle>{t('profileHub.changeEmailTitle')}</DialogTitle>
-          <DialogDescription>{t('profileHub.changeEmailDesc')}</DialogDescription>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <Input
-              label={t('profileHub.newEmail')}
-              type="email"
-              value={changeEmailForm.newEmail}
-              onChange={(e) => setChangeEmailForm({ ...changeEmailForm, newEmail: e.target.value })}
-              error={formErrors.newEmail}
-              required
-            />
-            <Input
-              label={t('profileHub.currentPassword')}
-              type="password"
-              value={changeEmailForm.password}
-              onChange={(e) => setChangeEmailForm({ ...changeEmailForm, password: e.target.value })}
-              error={formErrors.password}
-              required
-            />
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setChangeEmailModal(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleChangeEmail}
-            disabled={modalLoading}
-          >
-            {modalLoading ? t('profileHub.changing') : t('profileHub.changeEmail')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <ChangeEmailDialog
+        open={changeEmailModal}
+        onClose={() => setChangeEmailModal(false)}
+        onChanged={(newEmail) => {
+          showSnackbar('E-postadressen uppdaterad!', 'success');
+          setChangeEmailModal(false);
+          // Update user in context instead of full page reload
+          if (user) {
+            setUser({ ...user, email: newEmail });
+          }
+        }}
+        onFailed={(message) => showSnackbar(message, 'error')}
+      />
 
-      {/* Change Password Modal */}
-      <Dialog open={changePasswordModal} onClose={() => setChangePasswordModal(false)}>
-        <DialogHeader onClose={() => setChangePasswordModal(false)}>
-          <DialogTitle>{t('profileHub.changePasswordTitle')}</DialogTitle>
-          <DialogDescription>{t('profileHub.changePasswordDesc')}</DialogDescription>
-        </DialogHeader>
-        <DialogContent>
-          <div className="space-y-4">
-            <Input
-              label={t('profileHub.currentPassword')}
-              type="password"
-              value={changePasswordForm.currentPassword}
-              onChange={(e) => setChangePasswordForm({ ...changePasswordForm, currentPassword: e.target.value })}
-              error={formErrors.currentPassword}
-              required
-            />
-            <Input
-              label={t('profileHub.newPassword')}
-              type="password"
-              value={changePasswordForm.newPassword}
-              onChange={(e) => setChangePasswordForm({ ...changePasswordForm, newPassword: e.target.value })}
-              error={formErrors.newPassword}
-              helperText={t('registerForm.passwordHelp')}
-              required
-            />
-            
-            {/* Password Strength Indicator */}
-            {changePasswordForm.newPassword && (
-              <div className="mt-2">
-                <PasswordStrengthIndicator 
-                  password={changePasswordForm.newPassword}
-                  showStrength={true}
-                />
-              </div>
-            )}
-            
-            <Input
-              label={t('profileHub.confirmNewPassword')}
-              type="password"
-              value={changePasswordForm.confirmPassword}
-              onChange={(e) => setChangePasswordForm({ ...changePasswordForm, confirmPassword: e.target.value })}
-              error={formErrors.confirmPassword}
-              required
-            />
-          </div>
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setChangePasswordModal(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleChangePassword}
-            disabled={modalLoading}
-          >
-            {modalLoading ? t('profileHub.changing') : t('profileHub.changePassword')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <ChangePasswordDialog
+        open={changePasswordModal}
+        onClose={() => setChangePasswordModal(false)}
+        onChanged={() => {
+          showSnackbar('Lösenord uppdaterat!', 'success');
+          setChangePasswordModal(false);
+        }}
+        onFailed={(message) => showSnackbar(message, 'error')}
+      />
 
-      {/* Enable 2FA Modal */}
-      <Dialog open={enable2FAModal} onClose={() => setEnable2FAModal(false)}>
-        <DialogHeader onClose={() => setEnable2FAModal(false)}>
-          <DialogTitle>{t('profileHub.enable2FATitle')}</DialogTitle>
-          <DialogDescription>{t('profileHub.enable2FADesc')}</DialogDescription>
-        </DialogHeader>
-        <DialogContent>
-          {twoFactorSetup?.qrCode ? (
-            <div className="space-y-4">
-              <div className="flex justify-center">
-                <OptimizedImage
-                  src={twoFactorSetup.qrCode}
-                  alt="2FA QR-kod"
-                  width={220}
-                  height={220}
-                  sizes="220px"
-                  className="border border-gray-300 dark:border-gray-600 rounded-lg"
-                  placeholder="blur"
-                />
-              </div>
-              <p className="text-sm text-gray-600 dark:text-gray-400 text-center">
-                {t('profileHub.scanQR')}
-              </p>
-              <Input
-                label={t('profileHub.verificationCode')}
-                type="text"
-                value={twoFactorForm.code}
-                onChange={(e) => setTwoFactorForm({ code: e.target.value.replace(/\D/g, '').slice(0, 6) })}
-                error={formErrors.code}
-                placeholder="000000"
-                maxLength={6}
-                required
-              />
-            </div>
-          ) : (
-            <div className="text-center py-8">
-              <p className="text-gray-600 dark:text-gray-400">{t('profileHub.configuring')}</p>
-            </div>
-          )}
-        </DialogContent>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setEnable2FAModal(false)}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={handleVerify2FA}
-            disabled={modalLoading || !twoFactorSetup?.qrCode}
-          >
-            {modalLoading ? t('profileHub.verifying') : t('profileHub.enable2FA')}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+      <TwoFactorSetupDialog
+        open={enable2FAModal}
+        onClose={() => setEnable2FAModal(false)}
+        qrCode={twoFactorSetup?.qrCode}
+        onVerified={() => {
+          showSnackbar('2FA aktiverat!', 'success');
+          setEnable2FAModal(false);
+          setTwoFactorSetup(null);
+          if (user) {
+            setUser({ ...user, twoFactorEnabled: true });
+          }
+        }}
+        onFailed={(message) => showSnackbar(message, 'error')}
+      />
 
       {/* Delete Account Flow with cooling period */}
       <DeleteAccountFlow
