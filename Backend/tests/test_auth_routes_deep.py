@@ -577,30 +577,7 @@ class TestVerify2FASetupRoute:
         assert resp.status_code in (400, 404)
 
 
-# ===========================================================================
-# /export-data
-# ===========================================================================
 
-class TestExportDataRoute:
-
-    @pytest.fixture(autouse=True)
-    def setup(self, client, auth_headers):
-        self.client = client
-        self.headers = auth_headers
-
-    def test_export_data_with_profile(self, mock_db):
-        mock_doc = MagicMock()
-        mock_doc.exists = True
-        mock_doc.to_dict.return_value = {
-            "email": "test@example.com",
-            "display_name": "Test",
-            "password": "should_be_removed",
-        }
-        mock_db.collection.return_value.document.return_value.get.return_value = mock_doc
-        mock_db.collection.return_value.document.return_value.collection.return_value.limit.return_value.stream.return_value = []
-
-        resp = self.client.get("/api/auth/export-data", headers=self.headers)
-        assert resp.status_code == 200
 
 
 # ===========================================================================

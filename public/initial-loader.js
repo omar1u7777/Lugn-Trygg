@@ -131,6 +131,10 @@
     }
     inlineHeroRemoved = true;
     if (inlineHero) {
+      // Out of the accessibility tree at once: the app's page has its own
+      // <h1>, and the hero's would otherwise be a second one while it fades.
+      inlineHero.setAttribute('aria-hidden', 'true');
+      inlineHero.setAttribute('inert', '');
       inlineHero.classList.add('inline-hero--fade');
       setTimeout(function() {
         if (inlineHero && inlineHero.parentNode) {

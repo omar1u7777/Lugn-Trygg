@@ -9,10 +9,7 @@ import { saveMeditationSession, getMeditationSessions } from '../api/meditation'
 import { useMoods } from '../hooks/queries/useMoods';
 import { logger } from '../utils/logger';
 import { personalizeRecommendations, analyzeMoodTrend, recentScoresForTrend, type PersonalizationContext, type MoodTrendData } from '../utils/recommendationPersonalization';
-import {
-  LightBulbIcon,
-  StarIcon
-} from '@heroicons/react/24/outline';
+import { StarIcon } from '@heroicons/react/24/outline';
 import { Recommendation, RecommendationsProps } from '../types/recommendation';
 import { getRecommendationsPool } from '../constants/recommendations';
 import { getWellnessGoalIcon } from '../constants/wellnessGoals';
@@ -21,7 +18,9 @@ import { KBTExercise } from './recommendations/KBTExercise';
 import { PMRExercise } from './recommendations/PMRExercise';
 import { MeditationSession } from './recommendations/MeditationSession';
 import { JournalingPrompt } from './recommendations/JournalingPrompt';
-import { usePomodoro, formatPomodoroTime } from '../hooks/usePomodoro';
+import { PomodoroPanel, type PomodoroHistoryEntry } from './recommendations/PomodoroPanel';
+import { GratitudeChallengePanel } from './recommendations/GratitudeChallengePanel';
+import { usePomodoro } from '../hooks/usePomodoro';
 import { useGratitude } from '../hooks/useGratitude';
 import { useUserProgress } from '../hooks/useUserProgress';
 import { useArticleReading } from '../hooks/useArticleReading';
@@ -37,11 +36,12 @@ import { CBTSection } from './recommendations/CBTSection';
 import { DebugPanel } from './recommendations/DebugPanel';
 import { RecommendationCard } from './recommendations/RecommendationCard';
 import { ArticleReader } from './recommendations/ArticleReader';
+import { RecommendationFilters } from './recommendations/RecommendationFilters';
+import { CareDisclaimer, DailyInspiration, WeeklyProgress, SupportResources } from './recommendations/PageSections';
 import {
   EMPTY_WELLNESS_GOALS,
   type RecommendationFeedback,
 } from '../constants/recommendationsConstants';
-import { CRISIS_NUMBERS, CRISIS_TEL } from '../config/crisisResources';
 
 // interfaces are now imported from ../types/recommendation
 
@@ -141,15 +141,7 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
   const showDebugTools = import.meta.env.DEV;
 
   // Pomodoro extra state
-  interface PomodoroSession {
-    date: string;
-    sessionNumber: number;
-    type: 'work' | 'break';
-    workDuration?: number;
-    breakDuration?: number;
-  }
-  const [pomodoroHistory, setPomodoroHistory] = useState<PomodoroSession[]>([]);
-  const [pomodoroSettingsOpen, setPomodoroSettingsOpen] = useState(false);
+  const [pomodoroHistory, setPomodoroHistory] = useState<PomodoroHistoryEntry[]>([]);
 
   // Notification Settings hook
   const {
@@ -459,14 +451,20 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
     startGratitudeLogic();
   };
 
+  const handleSaveGratitudeDay = () => {
+    const currentEntries = gratitudeEntries[gratitudeDay] || [];
+    if (currentEntries.filter(e => e.trim()).length >= 3) {
+      void saveGratitudeEntry(gratitudeDay, currentEntries).then(() => {
+        nextGratitudeDay();
+      });
+    } else {
+      announceToScreenReader(t('recommendations.announce.gratitudeMinThree', 'Skriv minst 3 saker du är tacksam för'), 'assertive');
+    }
+  };
+
   // Pomodoro functions provided by usePomodoro hook
 
 
-  const getPomodoroProgress = () => {
-    const totalTime = pomodoroPhase === 'work' ? pomodoroWorkTime * 60 : pomodoroBreakTime * 60;
-    if (totalTime <= 0) return 0;
-    return ((totalTime - pomodoroTimeLeft) / totalTime) * 100;
-  };
 
   // Article reading functions are now provided by useArticleReading hook
 
@@ -568,11 +566,14 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
       if (rec) {
         setSelectedRecommendation(rec);
         setShowContentModal(true);
-        // Clear state so it doesn't re-open on refresh
-        window.history.replaceState({}, document.title);
+        // Clear the state through the router, so it opens once: neither when
+        // the dialog is closed nor on a reload. window.history.replaceState
+        // left the router's location.state as it was, and closing the dialog
+        // opened it again at once.
+        navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
       }
     }
-  }, [location.state, recommendations, selectedRecommendation, setSelectedRecommendation]);
+  }, [location.state, location.pathname, location.search, navigate, recommendations, selectedRecommendation, setSelectedRecommendation]);
 
   // Notification settings functions are now provided by useNotificationSettings hook
 
@@ -701,9 +702,6 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
 
     // Reset article/quiz state via hook
     resetArticleState();
-
-    // Reset Pomodoro settings panel
-    setPomodoroSettingsOpen(false);
 
     setShowContentModal(false);
     setSelectedRecommendation(null);
@@ -901,91 +899,24 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
         announceToScreenReader={announceToScreenReader}
       />
 
-      {/* Search and Filter Controls */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 sm:p-6 mb-6 sm:mb-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Search */}
-          <div className="relative">
-            <input
-              type="text"
-              placeholder={t('recommendations.searchPlaceholder')}
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              aria-label={t('recommendations.searchPlaceholder')}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-            />
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Category Filter */}
-          <select
-            aria-label={t('recommendations.filter.category', 'Kategori')}
-            value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          >
-            <option value="all">{t('recommendations.filter.allCategories', 'Alla Kategorier')}</option>
-            {categories.filter(cat => cat !== 'all').map(category => (
-              <option key={category} value={category}>{category}</option>
-            ))}
-          </select>
-
-          {/* Sort */}
-          <select
-            aria-label={t('recommendations.filter.sort', 'Sortering')}
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'rating' | 'duration' | 'difficulty')}
-            className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          >
-            <option value="rating">{t('recommendations.sort.rating', 'Sortera efter Betyg')}</option>
-            <option value="duration">{t('recommendations.sort.duration', 'Sortera efter Längd')}</option>
-            <option value="difficulty">{t('recommendations.sort.difficulty', 'Sortera efter Svårighetsgrad')}</option>
-          </select>
-        </div>
-
-        {/* Results Count and Reset */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm text-gray-700 dark:text-gray-300" aria-live="polite">
-            {t('recommendations.filter.showingCount', 'Visar {{shown}} av {{total}} rekommendationer', { shown: filteredRecommendations.length, total: recommendations.length })}
-          </div>
-          {hasActiveFilters && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedCategory('all');
-                setSortBy('rating');
-              }}
-              className="text-sm font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200 underline"
-            >
-              {t('recommendations.filter.reset', 'Återställ filter')}
-            </button>
-          )}
-        </div>
-
-        {hasActiveFilters && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {searchTerm.trim() && (
-              <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-                {t('recommendations.filter.searchLabel', 'Sökning: {{term}}', { term: searchTerm.trim() })}
-              </span>
-            )}
-            {selectedCategory !== 'all' && (
-              <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-                {t('recommendations.filter.categoryLabel', 'Kategori: {{category}}', { category: selectedCategory })}
-              </span>
-            )}
-            {sortBy !== 'rating' && (
-              <span className="inline-flex items-center rounded-full bg-primary-50 dark:bg-primary-900/30 px-3 py-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-                {t('recommendations.filter.sortLabel', 'Sortering: {{sort}}', { sort: sortLabel })}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
+      <RecommendationFilters
+        searchTerm={searchTerm}
+        onSearchTermChange={setSearchTerm}
+        category={selectedCategory}
+        onCategoryChange={setSelectedCategory}
+        categories={categories}
+        sortBy={sortBy}
+        onSortByChange={setSortBy}
+        sortLabel={sortLabel}
+        hasActiveFilters={hasActiveFilters}
+        shownCount={filteredRecommendations.length}
+        totalCount={recommendations.length}
+        onReset={() => {
+          setSearchTerm('');
+          setSelectedCategory('all');
+          setSortBy('rating');
+        }}
+      />
 
       {/* Featured Recommendations */}
       {!loading && !error && showFeatured && recommendations.length > 0 && (
@@ -1301,224 +1232,22 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
 
               {/* Interactive Pomodoro Timer */}
               {selectedRecommendation.id === 'focus-1' && (
-                <div className="bg-linear-to-br from-red-50 to-orange-100 dark:from-red-900/20 dark:to-orange-900/20 rounded-lg p-6 mb-4 border-2 border-red-200 dark:border-red-800">
-                  <h3 className="font-semibold text-gray-900 dark:text-white mb-4 text-center">
-                    {t('recommendations.pomodoro.title', '🍅 Pomodoro-teknik för Bättre Fokus')}
-                  </h3>
-
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 text-center">
-                    {t('recommendations.pomodoro.description', 'Strukturerad arbetsmetod: 25 minuter fokuserat arbete följt av 5 minuters paus för maximal produktivitet.')}
-                  </p>
-
-                  {/* Settings Panel */}
-                  {!isPomodoroActive && (
-                    <div className="bg-white dark:bg-gray-800 rounded-lg p-4 mb-6">
-                      <div className="flex items-center justify-between mb-3">
-                        <h4 className="text-sm font-semibold text-gray-900 dark:text-white">
-                          {t('recommendations.pomodoro.customizeSettings', '⚙️ Anpassa Inställningar')}
-                        </h4>
-                        <button
-                          onClick={() => setPomodoroSettingsOpen(!pomodoroSettingsOpen)}
-                          className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400"
-                        >
-                          {pomodoroSettingsOpen ? t('recommendations.pomodoro.hide', 'Dölj') : t('recommendations.pomodoro.show', 'Visa')}
-                        </button>
-                      </div>
-
-                      {pomodoroSettingsOpen && (
-                        <div className="space-y-3">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                {t('recommendations.pomodoro.workMin', 'Arbete (min)')}
-                              </label>
-                              <input
-                                type="number"
-                                min="5"
-                                max="60"
-                                value={pomodoroWorkTime}
-                                onChange={(e) => setPomodoroWorkTime(parseInt(e.target.value) || 25)}
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                {t('recommendations.pomodoro.breakMin', 'Paus (min)')}
-                              </label>
-                              <input
-                                type="number"
-                                min="1"
-                                max="30"
-                                value={pomodoroBreakTime}
-                                onChange={(e) => setPomodoroBreakTime(parseInt(e.target.value) || 5)}
-                                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
-                              {t('recommendations.pomodoro.sessionCount', 'Antal Sessioner')}
-                            </label>
-                            <input
-                              type="number"
-                              min="1"
-                              max="8"
-                              value={totalPomodoroSessions}
-                              onChange={(e) => setTotalPomodoroSessions(parseInt(e.target.value) || 4)}
-                              className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Active Timer Display */}
-                  {isPomodoroActive && (
-                    <div className="text-center mb-6">
-                      {/* Progress Circle */}
-                      <div className="relative w-48 h-48 mx-auto mb-6">
-                        <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                          {/* Background circle */}
-                          <circle
-                            cx="50"
-                            cy="50"
-                            r="45"
-                            stroke="currentColor"
-                            strokeWidth="8"
-                            fill="none"
-                            className="text-gray-200 dark:text-gray-700"
-                          />
-                          {/* Progress circle */}
-                          <circle
-                            cx="50"
-                            cy="50"
-                            r="45"
-                            stroke="currentColor"
-                            strokeWidth="8"
-                            fill="none"
-                            strokeDasharray={`${2 * Math.PI * 45} `}
-                            strokeDashoffset={`${2 * Math.PI * 45 * (1 - getPomodoroProgress() / 100)} `}
-                            className={`transition-all duration-1000 ${pomodoroPhase === 'work'
-                              ? 'text-red-500'
-                              : pomodoroPhase === 'break'
-                                ? 'text-green-500'
-                                : 'text-purple-500'
-                              } `}
-                          />
-                        </svg>
-
-                        {/* Timer Text */}
-                        <div className="absolute inset-0 flex flex-col items-center justify-center">
-                          <div className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
-                            {formatPomodoroTime(pomodoroTimeLeft)}
-                          </div>
-                          <div className="text-lg font-medium text-gray-600 dark:text-gray-400">
-                            {pomodoroPhase === 'work' ? t('recommendations.pomodoro.workLabel', 'Arbete') : pomodoroPhase === 'break' ? t('recommendations.pomodoro.breakLabel', 'Paus') : t('recommendations.pomodoro.completedLabel', 'Slutfört')}
-                          </div>
-                          <div className="text-sm text-gray-500 dark:text-gray-500">
-                            {t('recommendations.pomodoro.sessionOf', 'Session {{current}} av {{total}}', { current: pomodoroSession, total: totalPomodoroSessions })}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Phase Indicator */}
-                      <div className="mb-4">
-                        <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${pomodoroPhase === 'work'
-                          ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                          : pomodoroPhase === 'break'
-                            ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                            : 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300'
-                          } `}>
-                          {pomodoroPhase === 'work' ? '🔴' : pomodoroPhase === 'break' ? '🟢' : '🎉'}
-                          {pomodoroPhase === 'work'
-                            ? t('recommendations.pomodoro.focusedWork', 'Fokuserat arbete - {{minutes}} min', { minutes: pomodoroWorkTime })
-                            : pomodoroPhase === 'break'
-                              ? t('recommendations.pomodoro.wellEarnedBreak', 'Välförtjänt paus - {{minutes}} min', { minutes: pomodoroBreakTime })
-                              : t('recommendations.pomodoro.allSessionsComplete', 'Alla sessioner slutförda!')}
-                        </div>
-                      </div>
-
-                      {/* Session Progress */}
-                      <div className="flex justify-center gap-1 mb-4">
-                        {Array.from({ length: totalPomodoroSessions }, (_, i) => (
-                          <div
-                            key={i}
-                            className={`w-3 h-3 rounded-full ${i + 1 < pomodoroSession
-                              ? 'bg-green-500'
-                              : i + 1 === pomodoroSession && pomodoroPhase === 'work'
-                                ? 'bg-red-500 animate-pulse'
-                                : i + 1 === pomodoroSession && pomodoroPhase === 'break'
-                                  ? 'bg-green-500 animate-pulse'
-                                  : 'bg-gray-300 dark:bg-gray-600'
-                              } `}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Session History */}
-                  {pomodoroHistory.length > 0 && (
-                    <div className="bg-white dark:bg-gray-800 rounded-lg p-4 mb-6">
-                      <h4 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">
-                        {t('recommendations.pomodoro.recentSessions', '📊 Senaste Sessioner')}
-                      </h4>
-                      <div className="space-y-2 max-h-32 overflow-y-auto">
-                        {pomodoroHistory.slice(0, 5).map((session, idx) => (
-                          <div key={`${session.date}-${idx}`} className="flex justify-between text-xs">
-                            <span className="text-gray-600 dark:text-gray-400">
-                              {session.type === 'work' ? '🍅' : '☕'} Session {session.sessionNumber}
-                            </span>
-                            <span className="text-gray-500 dark:text-gray-500">
-                              {session.workDuration || session.breakDuration}min • {new Date(session.date).toLocaleTimeString(i18n.language)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Control Buttons */}
-                  <div className="flex justify-center gap-3">
-                    {!isPomodoroActive ? (
-                      <button
-                        onClick={startPomodoroTimer}
-                        className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
-                      >
-                        {t('recommendations.pomodoro.start', '🚀 Starta Pomodoro')}
-                      </button>
-                    ) : pomodoroPhase !== 'completed' ? (
-                      <button
-                        onClick={stopPomodoroTimer}
-                        className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
-                      >
-                        {t('recommendations.pomodoro.stop', '⏹️ Stoppa')}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={handleCloseContentModal}
-                        className="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors"
-                      >
-                        {t('recommendations.pomodoro.close', '🎉 Stäng')}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Completion Message */}
-                  {pomodoroPhase === 'completed' && (
-                    <div className="text-center mt-6">
-                      <div className="text-6xl mb-4">🎉</div>
-                      <h4 className="text-xl font-bold text-green-600 dark:text-green-400 mb-2">
-                        {t('recommendations.pomodoro.congratsTitle', 'Grattis! Alla Pomodoro-sessioner slutförda!')}
-                      </h4>
-                      <p className="text-gray-700 dark:text-gray-300">
-                        {t('recommendations.pomodoro.congratsBody', 'Du har framgångsrikt genomfört {{count}} fokuserade arbetssessioner. Detta är ett viktigt steg mot bättre produktivitet och fokus!', { count: totalPomodoroSessions })}
-                      </p>
-                    </div>
-                  )}
-
-                </div>
+                <PomodoroPanel
+                  isActive={isPomodoroActive}
+                  phase={pomodoroPhase}
+                  timeLeft={pomodoroTimeLeft}
+                  session={pomodoroSession}
+                  workTime={pomodoroWorkTime}
+                  breakTime={pomodoroBreakTime}
+                  totalSessions={totalPomodoroSessions}
+                  history={pomodoroHistory}
+                  onWorkTimeChange={setPomodoroWorkTime}
+                  onBreakTimeChange={setPomodoroBreakTime}
+                  onTotalSessionsChange={setTotalPomodoroSessions}
+                  onStart={startPomodoroTimer}
+                  onStop={stopPomodoroTimer}
+                  onClose={handleCloseContentModal}
+                />
               )}
 
               {/* Interactive Journaling */}
@@ -1533,169 +1262,17 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
 
               {/* Interactive Gratitude Challenge */}
               {selectedRecommendation.id === 'generic-1' && (
-                <div className="bg-linear-to-br from-orange-50 to-yellow-100 dark:from-orange-900/20 dark:to-yellow-900/20 rounded-lg p-6 mb-4 border-2 border-orange-200 dark:border-orange-800">
-                  <h3 className="font-semibold text-gray-900 dark:text-white mb-4 text-center">
-                    {t('recommendations.gratitude.title', '🙏 7-Dagars Tacksamhetsutmaning')}
-                  </h3>
-
-                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-6 text-center">
-                    {t('recommendations.gratitude.description', 'Utveckla en mer positiv syn genom att skriva ner tre saker du är tacksam för varje dag.')}
-                  </p>
-
-                  {/* Progress Indicator */}
-                  <div className="flex justify-center mb-6">
-                    <div className="flex items-center space-x-1">
-                      {Array.from({ length: 7 }, (_, i) => (
-                        <div
-                          key={i + 1}
-                          className={`w-8 h-8 rounded-full flex items-center justify-center text-sm transition-all duration-300 ${i + 1 <= gratitudeDay && (gratitudeEntries[i + 1]?.length || 0) >= 3
-                            ? 'bg-green-500 text-white shadow-lg'
-                            : i + 1 === gratitudeDay && isGratitudeChallengeActive
-                              ? 'bg-orange-500 text-white animate-pulse shadow-lg'
-                              : 'bg-gray-300 dark:bg-gray-600 text-gray-600 dark:text-gray-300'
-                            } `}
-                        >
-                          {i + 1}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Daily Gratitude Entry */}
-                  {isGratitudeChallengeActive && (
-                    <div className="space-y-4">
-                      <div className="text-center">
-                        <h4 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                          {t('recommendations.gratitude.day', 'Dag {{day}}: {{prompt}}', { day: gratitudeDay, prompt: getGratitudePrompts(gratitudeDay) })}
-                        </h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          {t('recommendations.gratitude.writeThree', 'Skriv ner minst 3 saker du är tacksam för idag')}
-                        </p>
-                      </div>
-
-                      {/* Gratitude Input */}
-                      <div className="space-y-3">
-                        {[0, 1, 2].map((index) => (
-                          <div key={index} className="relative">
-                            <input
-                              type="text"
-                              placeholder={t('recommendations.gratitude.placeholder', 'Tacksam sak {{index}}...', { index: index + 1 })}
-                              value={gratitudeEntries[gratitudeDay]?.[index] || ''}
-                              onChange={(e) => {
-                                const currentEntries = gratitudeEntries[gratitudeDay] || ['', '', ''];
-                                currentEntries[index] = e.target.value;
-                                setGratitudeEntries({
-                                  ...gratitudeEntries,
-                                  [gratitudeDay]: currentEntries
-                                });
-                              }}
-                              className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-orange-500 focus:border-transparent"
-                            />
-                            {gratitudeEntries[gratitudeDay]?.[index] && (
-                              <div className="absolute right-3 top-3 text-green-500">
-                                ✓
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Previous Days Summary */}
-                      {Object.keys(gratitudeEntries).length > 0 && (
-                        <div className="bg-white dark:bg-gray-800 rounded-lg p-4">
-                          <h5 className="font-semibold text-gray-900 dark:text-white mb-2">
-                            {t('recommendations.gratitude.previousDays', 'Dina tidigare dagar:')}
-                          </h5>
-                          <div className="space-y-2 max-h-32 overflow-y-auto">
-                            {Object.entries(gratitudeEntries)
-                              .filter(([day]) => parseInt(day) < gratitudeDay)
-                              .sort(([a], [b]) => parseInt(b) - parseInt(a))
-                              .slice(0, 3)
-                              .map(([day, entries]) => (
-                                <div key={day} className="text-sm">
-                                  <span className="font-medium text-orange-600 dark:text-orange-400">
-                                    {t('recommendations.gratitude.dayLabel', 'Dag {{day}}:', { day })}
-                                  </span>
-                                  <ul className="ml-4 mt-1 space-y-1">
-                                    {entries.slice(0, 2).map((entry, i) => (
-                                      <li key={i} className="text-gray-600 dark:text-gray-400">
-                                        • {entry}
-                                      </li>
-                                    ))}
-                                    {entries.length > 2 && (
-                                      <li className="text-gray-500 dark:text-gray-500 text-xs">
-                                        {t('recommendations.gratitude.more', '+{{count}} till', { count: entries.length - 2 })}
-                                      </li>
-                                    )}
-                                  </ul>
-                                </div>
-                              ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Encouragement */}
-                      <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg">
-                        <p className="text-sm text-orange-700 dark:text-orange-300 text-center">
-                          {t('recommendations.gratitude.remember', '💡 Kom ihåg: Tacksamhet förändrar hur vi ser på världen. Även små saker kan göra stor skillnad!')}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Control Buttons */}
-                  <div className="flex justify-center gap-3 mt-6">
-                    {!isGratitudeChallengeActive ? (
-                      <button
-                        onClick={startGratitudeChallenge}
-                        className="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-medium rounded-lg transition-colors"
-                      >
-                        {t('recommendations.gratitude.startChallenge', '🚀 Starta Utmaningen')}
-                      </button>
-                    ) : (
-                      <>
-                        <button
-                          onClick={() => {
-                            const currentEntries = gratitudeEntries[gratitudeDay] || [];
-                            if (currentEntries.filter(e => e.trim()).length >= 3) {
-                              void saveGratitudeEntry(gratitudeDay, currentEntries).then(() => {
-                                nextGratitudeDay();
-                              });
-                            } else {
-                              announceToScreenReader(t('recommendations.announce.gratitudeMinThree', 'Skriv minst 3 saker du är tacksam för'), 'assertive');
-                            }
-                          }}
-                          className="px-6 py-3 bg-orange-600 hover:bg-orange-700 disabled:bg-orange-400 text-white font-medium rounded-lg transition-colors disabled:cursor-not-allowed"
-                          disabled={(gratitudeEntries[gratitudeDay] || []).filter(e => e.trim()).length < 3 || isSavingGratitude}
-                        >
-                          {isSavingGratitude ? t('recommendations.gratitude.saving', '💾 Sparar...') :
-                            (gratitudeEntries[gratitudeDay] && gratitudeEntries[gratitudeDay].filter(e => e.trim()).length >= 3) ?
-                              t('recommendations.gratitude.dayComplete', '✅ Dag {{day}} Slutförd', { day: gratitudeDay }) :
-                              (gratitudeDay < 7 ? t('recommendations.gratitude.saveDay', 'Spara Dag {{day}} →', { day: gratitudeDay }) : t('recommendations.gratitude.finishChallenge', '🎉 Slutför Utmaningen'))}
-                        </button>
-                        <button
-                          onClick={cancelGratitudeLogic}
-                          className="px-6 py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors"
-                        >
-                          {t('recommendations.gratitude.cancel', '⏹️ Avbryt')}
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Challenge Complete Celebration */}
-                  {gratitudeDay > 7 && (
-                    <div className="text-center mt-6">
-                      <div className="text-6xl mb-4">🎉</div>
-                      <h4 className="text-xl font-bold text-green-600 dark:text-green-400 mb-2">
-                        {t('recommendations.gratitude.congratsTitle', 'Grattis! Utmaningen är slutförd! 🌟')}
-                      </h4>
-                      <p className="text-gray-700 dark:text-gray-300">
-                        {t('recommendations.gratitude.congratsBody', 'Du har framgångsrikt genomfört 7 dagar av tacksamhetspraxis. Detta är ett viktigt steg mot bättre mental hälsa!')}
-                      </p>
-                    </div>
-                  )}
-                </div>
+                <GratitudeChallengePanel
+                  isActive={isGratitudeChallengeActive}
+                  day={gratitudeDay}
+                  entries={gratitudeEntries}
+                  isSaving={isSavingGratitude}
+                  getPrompt={getGratitudePrompts}
+                  onEntriesChange={setGratitudeEntries}
+                  onStart={startGratitudeChallenge}
+                  onSaveDay={handleSaveGratitudeDay}
+                  onCancel={cancelGratitudeLogic}
+                />
               )}
 
               {/* Interactive Progressive Muscle Relaxation */}
@@ -1864,188 +1441,16 @@ const Recommendations: React.FC<RecommendationsProps> = React.memo(({ userId, we
         />
       )}
 
-      {/* Professional Disclaimer */}
-      <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 sm:p-6 mb-6 sm:mb-8">
-        <div className="flex items-start gap-3">
-          <div className="text-yellow-600 dark:text-yellow-400 text-xl">⚠️</div>
-          <div>
-            <h4 className="font-semibold text-yellow-800 dark:text-yellow-200 mb-2">
-              {t('recommendations.disclaimer.title', 'Viktig Information om Mental Hälsa')}
-            </h4>
-            <p className="text-sm text-yellow-700 dark:text-yellow-300 mb-3">
-              {t('recommendations.disclaimer.body', 'Detta är ett stödverktyg, inte en ersättning för professionell vård. Om du upplever allvarliga mentala hälsoproblem, kontakta en kvalificerad vårdgivare.')}
-            </p>
-            <div className="text-xs text-yellow-600 dark:text-yellow-400">
-              <p className="mb-1">{t('recommendations.disclaimer.crisisNumber', { emergency: CRISIS_NUMBERS.emergency, healthcare: CRISIS_NUMBERS.healthcare })}</p>
-              <p>{t('recommendations.disclaimer.suicideLine', { suicideLine: CRISIS_NUMBERS.suicideLine })}</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      <CareDisclaimer />
 
-      {/* Daily Inspiration */}
-      <div className="bg-linear-to-r from-purple-500 to-pink-500 text-white rounded-lg p-6 sm:p-8 text-center mb-6 sm:mb-8">
-        <div className="flex justify-center mb-4">
-          <LightBulbIcon className="w-12 h-12 sm:w-16 sm:h-16" aria-hidden="true" />
-        </div>
-        <h3 className="text-lg sm:text-xl font-semibold mb-3 sm:mb-4">
-          {t('recommendations.inspiration.title', 'Dagens Inspiration')}
-        </h3>
-        <p className="text-sm sm:text-base mb-4 sm:mb-6 opacity-90 max-w-2xl mx-auto">
-          {t('recommendations.inspiration.body', '"Små, konsekventa steg kan skapa positiva förändringar över tid. En studie från University College London visar att det i genomsnitt tar 66 dagar att skapa nya vanor, med en stor variation mellan individer (18-254 dagar). Varje dag är en möjlighet att lära sig mer om mental hälsa."')}
-        </p>
-        <button
-          onClick={() => setShowNotificationSettings(true)}
-          className="px-6 py-2.5 border-2 border-white text-white font-medium rounded-lg hover:bg-white hover:text-purple-600 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-purple-500 min-h-[44px]"
-          title={t('recommendations.inspiration.configureTitle', 'Konfigurera dagliga påminnelser för mental hälsa')}
-        >
-          🔔 {notificationSettings.dailyRemindersEnabled ? t('recommendations.inspiration.manageReminders', 'Hantera Dagliga Påminnelser') : t('recommendations.inspiration.enableReminders', 'Aktivera Dagliga Påminnelser')}
-        </button>
-      </div>
+      <DailyInspiration
+        remindersEnabled={notificationSettings.dailyRemindersEnabled}
+        onOpenReminders={() => setShowNotificationSettings(true)}
+      />
 
-      {/* Progress Summary */}
-      <div className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 sm:p-6 mb-8">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 sm:mb-6">
-          {t('recommendations.progress.title', 'Dina Framsteg Denna Vecka')}
-        </h3>
+      <WeeklyProgress progress={userProgress} />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-          <div className="text-center p-3 sm:p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-            <h4 className="text-2xl sm:text-3xl md:text-4xl font-bold text-blue-600 dark:text-blue-400 mb-1">
-              {userProgress?.exercisesCompleted ?? 0}
-            </h4>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              {t('recommendations.progress.exercisesDone', 'Övningar Gjorda')}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-              {t('recommendations.progress.thisWeek', 'Denna vecka')}
-            </p>
-          </div>
-
-          <div className="text-center p-3 sm:p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
-            <h4 className="text-2xl sm:text-3xl md:text-4xl font-bold text-green-600 dark:text-green-400 mb-1">
-              {userProgress?.meditationMinutes ?? 0}
-            </h4>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              {t('recommendations.progress.meditationMinutes', 'Minuter Meditation')}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-              {t('recommendations.progress.thisWeek', 'Denna vecka')}
-            </p>
-          </div>
-
-          <div className="text-center p-3 sm:p-4 bg-purple-50 dark:bg-purple-900/20 rounded-lg">
-            <h4 className="text-2xl sm:text-3xl md:text-4xl font-bold text-purple-600 dark:text-purple-400 mb-1">
-              {userProgress?.articlesRead ?? 0}
-            </h4>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              {t('recommendations.progress.articlesRead', 'Artiklar Lästa')}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-              {t('recommendations.progress.thisWeek', 'Denna vecka')}
-            </p>
-          </div>
-
-          <div className="text-center p-3 sm:p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
-            <h4 className="text-2xl sm:text-3xl md:text-4xl font-bold text-orange-600 dark:text-orange-400 mb-1">
-              {userProgress?.weeklyGoalProgress ? Math.round(userProgress.weeklyGoalProgress) : 0}%
-            </h4>
-            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400">
-              {t('recommendations.progress.goalAchieved', 'Mål Uppnått')}
-            </p>
-            <p className="text-xs text-gray-500 dark:text-gray-500 mt-1">
-              {t('recommendations.progress.weeklyGoal', 'Veckomål')}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Professional Footer - Additional Resources */}
-      <div className="bg-linear-to-r from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-xl p-6 sm:p-8">
-        <div className="text-center mb-8">
-          <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-            {t('recommendations.footer.title', 'Ytterligare Stöd & Resurser 🏥')}
-          </h3>
-          <p className="text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
-            {t('recommendations.footer.subtitle', 'Förutom våra interaktiva övningar finns det många professionella resurser tillgängliga')}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Professional Help */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
-            <div className="text-center mb-4">
-              <div className="text-4xl mb-2">👨‍⚕️</div>
-              <h4 className="font-semibold text-gray-900 dark:text-white">{t('recommendations.footer.professionalHelp', 'Professionell Hjälp')}</h4>
-            </div>
-            <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-2">
-              <li>{t('recommendations.footer.prof1', '• Psykolog eller psykoterapeut')}</li>
-              <li>{t('recommendations.footer.prof2', '• Psykiatrisk vård vid behov')}</li>
-              <li>{t('recommendations.footer.prof3', '• Krisintervention')}</li>
-              <li>{t('recommendations.footer.prof4', '• KBT-terapi')}</li>
-            </ul>
-            <div className="mt-4 text-center">
-              <a
-                href="tel:1177"
-                className="inline-block px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
-              >
-                {t('recommendations.footer.call1177', 'Ring 1177')}
-              </a>
-            </div>
-          </div>
-
-          {/* Community Support */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
-            <div className="text-center mb-4">
-              <div className="text-4xl mb-2">🤝</div>
-              <h4 className="font-semibold text-gray-900 dark:text-white">{t('recommendations.footer.community', 'Gemenskap & Stöd')}</h4>
-            </div>
-            <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-2">
-              <li>{t('recommendations.footer.comm1', '• Självhjälpsgrupper')}</li>
-              <li>{t('recommendations.footer.comm2', '• Online-forum')}</li>
-              <li>{t('recommendations.footer.comm3', '• Stödlinjer')}</li>
-              <li>{t('recommendations.footer.comm4', '• Anhörigstöd')}</li>
-            </ul>
-            <div className="mt-4 text-center">
-              <a
-                href={CRISIS_TEL.suicideLine}
-                className="inline-block px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-medium rounded-lg transition-colors"
-              >
-                {t('recommendations.footer.suicideLine', 'Självmordslinjen')} {CRISIS_NUMBERS.suicideLine}
-              </a>
-            </div>
-          </div>
-
-          {/* Self-Help Resources */}
-          <div className="bg-white dark:bg-gray-800 rounded-lg p-6 border border-gray-200 dark:border-gray-700">
-            <div className="text-center mb-4">
-              <div className="text-4xl mb-2">📚</div>
-              <h4 className="font-semibold text-gray-900 dark:text-white">{t('recommendations.footer.selfHelp', 'Självhjälp & Utbildning')}</h4>
-            </div>
-            <ul className="text-sm text-gray-600 dark:text-gray-400 space-y-2">
-              <li>{t('recommendations.footer.self1', '• Böcker om mental hälsa')}</li>
-              <li>{t('recommendations.footer.self2', '• Online-kurser')}</li>
-              <li>{t('recommendations.footer.self3', '• Mindfulness-appar')}</li>
-              <li>{t('recommendations.footer.self4', '• Utbildningsmaterial')}</li>
-            </ul>
-            <div className="mt-4 text-center">
-              <button
-                onClick={() => window.open('https://www.1177.se', '_blank', 'noopener,noreferrer')}
-                className="inline-block px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors"
-              >
-                1177.se
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/*
-          A "Redo att ta nästa steg?" footer sat here with "Gå till dashboard"
-          (the navigation already has it) and "Uppdatera dina mål", which only
-          went to /wellness and left the person to find the goals card there
-          (UI audit Dup-18). "Ändra mål" above opens the editor in place.
-        */}
-      </div>
+      <SupportResources />
       <WellnessGoalsDialog
         open={showGoalsDialog}
         userId={user?.user_id}

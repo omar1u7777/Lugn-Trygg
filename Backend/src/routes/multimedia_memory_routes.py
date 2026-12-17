@@ -410,17 +410,12 @@ def _analyze_multimodal_memory(content: str, audio_data: dict, photos: list) -> 
             # Would need to fetch and analyze audio bytes
             pass
 
-        # Analyze photos
+        # Photos keep their caption and tags. Their "emotion" is guessed from
+        # colours and faces, so it never decides how the memory felt: only
+        # the person's own words do.
         for photo in photos:
             if 'analysis' in photo:
                 analysis_result['photo_insights'].append(photo['analysis'])
-
-                # Aggregate emotions from photos
-                photo_emotion = photo['analysis'].get('emotion', 'neutral')
-                if photo_emotion in analysis_result['emotions']:
-                    analysis_result['emotions'][photo_emotion] += 0.5
-                else:
-                    analysis_result['emotions'][photo_emotion] = 0.5
 
         # Determine primary emotion
         if analysis_result['emotions']:

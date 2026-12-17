@@ -155,6 +155,106 @@ def update_privacy_settings(user_id: str):
         return APIResponse.error("Could not update privacy settings", "UPDATE_ERROR", 500)
 
 
+# What an export hands out, beside the profile and everything under it.
+# Keep in step with purge_user_data: what erasure deletes, an export shows,
+# except the secrets in EXPORT_NEVER.
+# (key in the file, collection, field holding the person's id)
+EXPORT_ROWS = (
+    ('memories', 'memories', 'user_id'),
+    ('journalEntries', 'journal_entries', 'user_id'),
+    ('feedback', 'feedback', 'user_id'),
+    ('referrals', 'referrals', 'referrer_id'),
+    ('referralInvitations', 'referral_invitations', 'referrer_id'),
+    ('referralHistory', 'referral_history', 'referrer_id'),
+    ('rewardRedemptions', 'reward_redemptions', 'user_id'),
+    ('notifications', 'notifications', 'userId'),
+    ('crisisAssessments', 'crisis_assessments', 'user_id'),
+    ('crisisTasks', 'crisis_tasks', 'user_id'),
+    ('crisisAlerts', 'crisis_alerts', 'user_id'),
+    ('dashboardAlerts', 'dashboard_alerts', 'user_id'),
+    ('proactiveInterventions', 'proactive_interventions', 'user_id'),
+    ('insights', 'insights', 'user_id'),
+    ('breathingSessions', 'breathing_sessions', 'user_id'),
+    ('generatedMusic', 'ai_generated_tracks', 'user_id'),
+    ('syncHistory', 'sync_history', 'user_id'),
+)
+# (key in the file, collection whose document id is the person's id)
+EXPORT_DOCUMENTS = (
+    ('subscription', 'subscriptions'),
+    ('cbtProgress', 'cbt_progress'),
+    ('safetyPlan', 'safety_plans'),
+    ('devices', 'user_devices'),
+    ('rewards', 'user_rewards'),
+    ('gratitudeChallenges', 'gratitude_challenges'),
+    ('integrations', 'integrations'),
+    ('challenges', 'user_challenges'),
+)
+# Deleted with the account, never exported: sign-in sessions, passkeys and
+# their challenges, and search vectors derived from the person's text.
+EXPORT_NEVER = ('refresh_sessions', 'webauthn_credentials', 'webauthn_challenges', 'vector_store')
+# Fields on the profile that are secrets, not information about the person.
+PROFILE_SECRETS = ('password', 'two_factor_secret', 'temp_2fa_secret', 'backup_codes')
+# What an export says about a connected service: never its tokens.
+CONNECTED_SERVICE_FIELDS = ('provider', 'scope', 'obtained_at', 'expires_at')
+
+
+def _rows(query) -> list[dict[str, Any]]:
+    return [{**(doc.to_dict() or {}), 'id': doc.id} for doc in query.stream()]
+
+
+def collect_user_data(user_id: str) -> dict[str, Any]:
+    """Everything the app keeps about the person, for GDPR Art. 15/20."""
+    export: dict[str, Any] = {
+        'exportMetadata': {
+            'userId': user_id,
+            'exportDate': datetime.now(UTC).isoformat(),
+            'exportVersion': '2.0',
+            'dataFormat': 'JSON',
+        }
+    }
+
+    user_ref = db.collection('users').document(user_id)
+    profile = user_ref.get()
+    export['userProfile'] = {
+        key: value for key, value in ((profile.to_dict() or {}) if profile.exists else {}).items()
+        if key not in PROFILE_SECRETS
+    }
+    # Everything under the profile, whatever it is called: moods, chat,
+    # assessments, voice history, forecasts and what is added later.
+    export['profileCollections'] = {sub.id: _rows(sub) for sub in user_ref.collections()}
+
+    for key, collection, field in EXPORT_ROWS:
+        export[key] = _rows(db.collection(collection).where(filter=FieldFilter(field, '==', user_id)))
+
+    for key, collection in EXPORT_DOCUMENTS:
+        doc = db.collection(collection).document(user_id).get()
+        if doc.exists:
+            export[key] = doc.to_dict() or {}
+
+    # Health data is kept two ways: per provider under health_data/{uid},
+    # and as top-level rows with a user_id.
+    health_ref = db.collection('health_data').document(user_id)
+    export['healthData'] = {
+        'providers': {provider.id: _rows(provider) for provider in health_ref.collections()},
+        'records': _rows(db.collection('health_data').where(filter=FieldFilter('user_id', '==', user_id))),
+    }
+
+    tokens = db.collection('oauth_tokens').where(filter=FieldFilter('user_id', '==', user_id))
+    export['connectedServices'] = [
+        {field: data[field] for field in CONNECTED_SERVICE_FIELDS if field in data}
+        for data in (doc.to_dict() or {} for doc in tokens.stream())
+    ]
+
+    # Peer chat messages are kept by session, found through the person's presence.
+    sessions = [doc.id for doc in db.collection('peer_chat_presence')
+                .where(filter=FieldFilter('user_id', '==', user_id)).stream()]
+    export['peerChatMessages'] = [
+        row for sid in sessions
+        for row in _rows(db.collection('peer_chat_messages').where(filter=FieldFilter('session_id', '==', sid)))
+    ]
+    return export
+
+
 @privacy_bp.route('/export/<user_id>', methods=['POST'])
 @AuthService.jwt_required
 @rate_limit_by_endpoint
@@ -174,132 +274,7 @@ def export_user_data(user_id: str):
 
         logger.info(f"📦 Starting data export for user {user_id[:8]}")
 
-        # Collect all user data from Firestore
-        export_data: dict[str, Any] = {
-            'exportMetadata': {
-                'userId': user_id,
-                'exportDate': datetime.now(UTC).isoformat(),
-                'exportVersion': '1.0',
-                'dataFormat': 'JSON'
-            }
-        }
-
-        # 1. User Profile
-        user_doc = db.collection('users').document(user_id).get()
-        if user_doc.exists:
-            export_data['userProfile'] = user_doc.to_dict() or {}
-            logger.info("  ✓ User profile collected")
-
-        # 2. Mood Entries
-        moods_ref = db.collection('users').document(user_id).collection('moods')
-        moods = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in moods_ref.stream()]
-        export_data['moods'] = moods
-        logger.info(f"  ✓ {len(moods)} mood entries collected")
-
-        # 3. Memories — stored as top-level 'memories' collection
-        memories_query = db.collection('memories').where(filter=FieldFilter('user_id', '==', user_id))
-        memories = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in memories_query.stream()]
-        export_data['memories'] = memories
-        logger.info(f"  ✓ {len(memories)} memories collected")
-
-        # 4. Chat Sessions (AI conversations)
-        chat_sessions_ref = db.collection('users').document(user_id).collection('chat_sessions')
-        chat_sessions = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in chat_sessions_ref.stream()]
-        export_data['chatSessions'] = chat_sessions
-        logger.info(f"  ✓ {len(chat_sessions)} chat sessions collected")
-
-        # 5. Feedback Submissions
-        feedback_query = db.collection('feedback').where(filter=FieldFilter('user_id', '==', user_id))
-        feedback = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in feedback_query.stream()]
-        export_data['feedback'] = feedback
-        logger.info(f"  ✓ {len(feedback)} feedback entries collected")
-
-        # 6. Achievements/Rewards
-        achievements_ref = db.collection('users').document(user_id).collection('achievements')
-        achievements = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in achievements_ref.stream()]
-        export_data['achievements'] = achievements
-        logger.info(f"  ✓ {len(achievements)} achievements collected")
-
-        # 7. Referral Data (if any)
-        referral_query = db.collection('referrals').where(filter=FieldFilter('referrer_id', '==', user_id))
-        referrals = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in referral_query.stream()]
-        export_data['referrals'] = referrals
-        logger.info(f"  ✓ {len(referrals)} referrals collected")
-
-        # 8. AI Conversations (separate from chat_sessions)
-        ai_conversations_ref = db.collection('users').document(user_id).collection('ai_conversations')
-        ai_conversations = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in ai_conversations_ref.stream()]
-        export_data['aiConversations'] = ai_conversations
-        logger.info(f"  ✓ {len(ai_conversations)} AI conversations collected")
-
-        # 9. Journal Entries — stored as top-level 'journal_entries' collection
-        journal_query = db.collection('journal_entries').where(filter=FieldFilter('user_id', '==', user_id))
-        journal_entries = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in journal_query.stream()]
-        export_data['journalEntries'] = journal_entries
-        logger.info(f"  ✓ {len(journal_entries)} journal entries collected")
-
-        # 10. Wellness Activities
-        wellness_ref = db.collection('users').document(user_id).collection('wellness_activities')
-        wellness_activities = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in wellness_ref.stream()]
-        export_data['wellnessActivities'] = wellness_activities
-        logger.info(f"  ✓ {len(wellness_activities)} wellness activities collected")
-
-        # 11. Notifications — subcollection has no real writer (kept as a
-        # harmless safety net); the actual notification history written by
-        # notifications_routes.py lives in the top-level 'notifications'
-        # collection keyed by 'userId'.
-        notifications_ref = db.collection('users').document(user_id).collection('notifications')
-        notifications = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in notifications_ref.stream()]
-        top_level_notifications_query = db.collection('notifications').where(
-            filter=FieldFilter('userId', '==', user_id)
-        )
-        notifications += [
-            {**(doc.to_dict() or {}), 'id': doc.id} for doc in top_level_notifications_query.stream()
-        ]
-        export_data['notifications'] = notifications
-        logger.info(f"  ✓ {len(notifications)} notifications collected")
-
-        # 12. Subscription Data
-        subscription_doc = db.collection('subscriptions').document(user_id).get()
-        if subscription_doc.exists:
-            export_data['subscription'] = subscription_doc.to_dict() or {}
-            logger.info("  ✓ Subscription data collected")
-
-        # 13. CBT Progress
-        cbt_doc = db.collection('cbt_progress').document(user_id).get()
-        if cbt_doc.exists:
-            export_data['cbtProgress'] = cbt_doc.to_dict() or {}
-            logger.info("  ✓ CBT progress collected")
-
-        # 14. Crisis Assessments
-        crisis_query = db.collection('crisis_assessments').where(filter=FieldFilter('user_id', '==', user_id))
-        crisis_assessments = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in crisis_query.stream()]
-        export_data['crisisAssessments'] = crisis_assessments
-        logger.info(f"  ✓ {len(crisis_assessments)} crisis assessments collected")
-
-        # 15. Safety Plans
-        safety_doc = db.collection('safety_plans').document(user_id).get()
-        if safety_doc.exists:
-            export_data['safetyPlan'] = safety_doc.to_dict() or {}
-            logger.info("  ✓ Safety plan collected")
-
-        # 16. Sync History
-        sync_query = db.collection('sync_history').where(filter=FieldFilter('user_id', '==', user_id))
-        sync_entries = [{**(doc.to_dict() or {}), 'id': doc.id} for doc in sync_query.stream()]
-        export_data['syncHistory'] = sync_entries
-        logger.info(f"  ✓ {len(sync_entries)} sync history entries collected")
-
-        # 17. Peer Chat Messages
-        # Peer chat messages are keyed by session_id, not user_id — collect via presence
-        presence_query = db.collection('peer_chat_presence').where(filter=FieldFilter('user_id', '==', user_id))
-        user_sessions = [doc.id for doc in presence_query.stream()]
-        peer_messages = []
-        for sid in user_sessions:
-            msg_query = db.collection('peer_chat_messages').where(filter=FieldFilter('session_id', '==', sid))
-            for doc in msg_query.stream():
-                peer_messages.append({**(doc.to_dict() or {}), 'id': doc.id})
-        export_data['peerChatMessages'] = peer_messages
-        logger.info(f"  ✓ {len(peer_messages)} peer chat messages collected")
+        export_data = collect_user_data(user_id)
 
         # Create JSON file
         json_data = json.dumps(export_data, indent=2, default=str, ensure_ascii=False)
