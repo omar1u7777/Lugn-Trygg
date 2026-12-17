@@ -1,8 +1,9 @@
 """RAG without sentence-transformers is the expected state, not an incident.
 
-Was: production has no sentence-transformers by design (CLAUDE.md), yet
-every worker start reported DEGRADED_FALLBACK at ERROR level, which Sentry
-turned into an open issue (LUGN-TRYGG-BACKEND-5) after each deploy.
+Was: production has no sentence-transformers by design (it is too large for
+the 512 MB instance), yet every worker start reported DEGRADED_FALLBACK at
+ERROR level, which Sentry turned into an open issue (LUGN-TRYGG-BACKEND-5)
+after each deploy.
 Now: a missing library is one warning. An installed library whose model
 failed to load is still reported as a degraded feature.
 """
