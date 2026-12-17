@@ -2449,7 +2449,9 @@
     "retryLater": "Försök igen senare",
     "error": "Kunde inte hämta insikter just nu. Försök igen.",
     "allHandled": "Du har hanterat alla dina insikter",
-    "allHandledHint": "Nya insikter dyker upp allteftersom du fortsätter logga ditt mående."
+    "allHandledHint": "Nya insikter dyker upp allteftersom du fortsätter logga ditt mående.",
+    "demoTitle": "I demoläget skapas inga nya insikter",
+    "demoHint": "Demokontot kan bara läsas. Med ett eget konto skapas personliga insikter utifrån dina loggar."
   },
   "dailyInsights": {
     "minMoodsRequired": "Minst 3 mood-loggar behövs för att generera insikter.",

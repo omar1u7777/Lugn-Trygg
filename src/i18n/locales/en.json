@@ -2449,7 +2449,9 @@
     "retryLater": "Try again later",
     "error": "Could not fetch insights right now. Please try again.",
     "allHandled": "You have handled all your insights",
-    "allHandledHint": "New insights appear as you keep logging how you feel."
+    "allHandledHint": "New insights appear as you keep logging how you feel.",
+    "demoTitle": "The demo does not create new insights",
+    "demoHint": "The demo account is read-only. With your own account, personal insights are created from your logs."
   },
   "dailyInsights": {
     "minMoodsRequired": "At least 3 mood logs are needed to generate insights.",

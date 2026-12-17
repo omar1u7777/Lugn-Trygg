@@ -253,6 +253,16 @@ export class NetworkError extends ApiError {
 /**
  * Type guard to check if an error is an ApiError
  */
+/**
+ * The server refused a write because the signed-in account is the shared,
+ * read-only demo account (403 DEMO_READ_ONLY, AuthService.jwt_required).
+ */
+export function isDemoReadOnly(error: unknown): boolean {
+  return error instanceof ApiError
+    && error.status === 403
+    && (error.data as { error?: unknown } | null | undefined)?.error === 'DEMO_READ_ONLY';
+}
+
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
