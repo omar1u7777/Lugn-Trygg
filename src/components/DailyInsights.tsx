@@ -28,6 +28,7 @@ import {
   markInsightActionTaken,
   type BackendInsight,
 } from '../api/insights';
+import { isDemoReadOnly } from '../api/errors';
 
 interface DailyInsightsProps {
   userId: string;
@@ -86,6 +87,9 @@ export const DailyInsights: React.FC<DailyInsightsProps> = ({ userId }) => {
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The demo account is read-only, so the server refuses to generate insights
+  // for it. That is the demo working as intended, not an error.
+  const [demoReadOnly, setDemoReadOnly] = useState(false);
   const [actionStates, setActionStates] = useState<Record<string, 'idle' | 'loading' | 'done'>>({});
   const timeoutRef = useRef<Record<string, NodeJS.Timeout>>({});
   const isMounted = useRef(true);
@@ -125,9 +129,13 @@ export const DailyInsights: React.FC<DailyInsightsProps> = ({ userId }) => {
 
         if (shouldGenerate) {
           setGenerating(true);
-          const generated = await generateInsights(userId, controller.signal);
-          pending = generated;
-          localStorage.setItem(generateCacheKey, String(now));
+          try {
+            pending = await generateInsights(userId, controller.signal);
+            localStorage.setItem(generateCacheKey, String(now));
+          } catch (generateError) {
+            if (!isDemoReadOnly(generateError)) throw generateError;
+            setDemoReadOnly(true);
+          }
         }
       }
 
@@ -254,6 +262,20 @@ export const DailyInsights: React.FC<DailyInsightsProps> = ({ userId }) => {
             ? t('insights.retryLater', 'Försök igen senare')
             : t('common.retry', 'Försök igen')}
         </button>
+      </div>
+    );
+  }
+
+  if (insights.length === 0 && demoReadOnly) {
+    return (
+      <div className="rounded-2xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-8 text-center space-y-4">
+        <LightBulbIcon className="w-10 h-10 text-teal-300 mx-auto" />
+        <p className="text-base font-semibold text-gray-700 dark:text-gray-200">
+          {t('insights.demoTitle', 'I demoläget skapas inga nya insikter')}
+        </p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">
+          {t('insights.demoHint', 'Demokontot kan bara läsas. Med ett eget konto skapas personliga insikter utifrån dina loggar.')}
+        </p>
       </div>
     );
   }

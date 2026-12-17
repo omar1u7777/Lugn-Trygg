@@ -2395,7 +2395,9 @@
     "retryLater": "Prøv igjen senere",
     "error": "Kunne ikke hente innsikt akkurat nå. Prøv igjen.",
     "allHandled": "Du har håndtert alle innsiktene dine",
-    "allHandledHint": "Nye innsikter dukker opp etter hvert som du fortsetter å logge humøret ditt."
+    "allHandledHint": "Nye innsikter dukker opp etter hvert som du fortsetter å logge humøret ditt.",
+    "demoTitle": "I demomodus lages ingen nye innsikter",
+    "demoHint": "Demokontoen kan bare leses. Med en egen konto lages personlige innsikter ut fra loggene dine."
   },
   "dailyInsights": {
     "minMoodsRequired": "Minst 3 humørlogger trengs for å generere innsikt.",
