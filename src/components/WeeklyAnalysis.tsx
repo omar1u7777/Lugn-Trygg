@@ -138,7 +138,24 @@ const WeeklyAnalysis: React.FC<WeeklyAnalysisProps> = ({ refreshTrigger = 0 }) =
           </h4>
 
           <div className="mb-6">
-            {analysis?.fallback ? (
+            {analysis?.fallback && analysis.totalMoods === 0 ? (
+              // The server's only fallback without logs: a week with none.
+              // Nothing is wrong with the AI, so this says why there is no
+              // analysis instead.
+              <div className="bg-slate-500/10 backdrop-blur-md border border-slate-400/20 rounded-2xl p-4 mb-4">
+                <div className="flex items-start gap-3">
+                  <span className="text-indigo-300 text-xl">📅</span>
+                  <div>
+                    <p className="text-indigo-100 font-medium mb-1">
+                      Ingen veckoanalys än
+                    </p>
+                    <p className="text-indigo-100/70 text-sm">
+                      {insightsText(analysis)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : analysis?.fallback ? (
               <div className="bg-amber-500/10 backdrop-blur-md border border-amber-500/20 rounded-2xl p-4 mb-4">
                 <div className="flex items-start gap-3">
                   <span className="text-amber-400 text-xl">⚠️</span>
@@ -168,9 +185,11 @@ const WeeklyAnalysis: React.FC<WeeklyAnalysisProps> = ({ refreshTrigger = 0 }) =
               </div>
             )}
 
-            <p className="text-lg text-indigo-50 leading-relaxed font-light">
-              {insightsText(analysis)}
-            </p>
+            {!(analysis?.fallback && analysis.totalMoods === 0) && (
+              <p className="text-lg text-indigo-50 leading-relaxed font-light">
+                {insightsText(analysis)}
+              </p>
+            )}
           </div>
 
           {/* `confidence && …` printed a lone 0 when the confidence was 0. */}
