@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { CRISIS_LINKS, CRISIS_NUMBERS, CRISIS_TEL } from '../config/crisisResources';
 
 interface CrisisAlertProps {
   isOpen: boolean;
@@ -45,10 +46,10 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line1Desc')}
                 </p>
                 <a
-                  href="tel:90101"
+                  href={CRISIS_TEL.suicideLine}
                   className="inline-block bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 text-sm font-medium"
                 >
-                  📞 Ring 90101
+                  📞 Ring {CRISIS_NUMBERS.suicideLine}
                 </a>
               </div>
 
@@ -58,10 +59,10 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line2Desc')}
                 </p>
                 <a
-                  href="tel:112"
+                  href={CRISIS_TEL.emergency}
                   className="inline-block bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 text-sm font-medium"
                 >
-                  📞 Ring 112
+                  📞 Ring {CRISIS_NUMBERS.emergency}
                 </a>
               </div>
 
@@ -71,10 +72,10 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line3Desc')}
                 </p>
                 <a
-                  href="tel:1177"
+                  href={CRISIS_TEL.healthcare}
                   className="inline-block bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 text-sm font-medium"
                 >
-                  📞 Ring 1177
+                  📞 Ring {CRISIS_NUMBERS.healthcare}
                 </a>
               </div>
 
@@ -84,7 +85,7 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line4Desc')}
                 </p>
                 <a
-                  href="https://www.mind.se/"
+                  href={CRISIS_LINKS.mindChat}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-block bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-700 text-sm font-medium"
@@ -99,13 +100,13 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line5Desc')}
                 </p>
                 <a
-                  href="tel:116111"
+                  href={CRISIS_TEL.bris}
                   className="inline-block bg-orange-600 text-white px-4 py-2 rounded-md hover:bg-orange-700 text-sm font-medium mr-2"
                 >
-                  📞 Ring 116 111
+                  📞 Ring {CRISIS_NUMBERS.bris}
                 </a>
                 <a
-                  href="https://www.bris.se/"
+                  href={CRISIS_LINKS.bris}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-block bg-orange-500 text-white px-4 py-2 rounded-md hover:bg-orange-600 text-sm font-medium"
@@ -120,7 +121,7 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line6Desc')}
                 </p>
                 <a
-                  href="https://www.spes.se/"
+                  href={CRISIS_LINKS.spes}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-block bg-teal-600 text-white px-4 py-2 rounded-md hover:bg-teal-700 text-sm font-medium"
@@ -135,10 +136,10 @@ const CrisisAlert: React.FC<CrisisAlertProps> = ({ isOpen, onClose, moodScore })
                   {t('crisis.line7Desc')}
                 </p>
                 <a
-                  href="tel:08-7020020"
+                  href={CRISIS_TEL.companion}
                   className="inline-block bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 text-sm font-medium"
                 >
-                  📞 Ring 08-702 00 20
+                  📞 Ring {CRISIS_NUMBERS.companion}
                 </a>
               </div>
             </div>

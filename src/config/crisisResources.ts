@@ -30,8 +30,8 @@ export const CRISIS_NUMBERS = {
   healthcare: '1177',
   /** BRIS — children and young people up to 18. */
   bris: '116 111',
-  /** Jourhavande Medmänniska. */
-  companion: '08-702 00 20',
+  /** Jourhavande medmänniska. Verified against 1177 and Mind. */
+  companion: '08-702 16 80',
 } as const;
 
 /** `tel:` targets. Kept separate: the dialable form has no spaces. */
@@ -40,13 +40,14 @@ export const CRISIS_TEL = {
   suicideLine: 'tel:90101',
   healthcare: 'tel:1177',
   bris: 'tel:116111',
-  companion: 'tel:08-7020020',
+  companion: 'tel:08-7021680',
 } as const;
 
 export const CRISIS_LINKS = {
   /** The old deep link 404s — Mind restructured their site. Verified live. */
   mindChat: 'https://mind.se/chatt/',
   spes: 'https://www.spes.se/',
+  bris: 'https://www.bris.se/',
   healthcareWeb: 'https://www.1177.se/',
 } as const;
 

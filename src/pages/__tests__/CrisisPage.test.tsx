@@ -22,7 +22,10 @@ import i18n from '../../i18n';
 import CrisisPage from '../CrisisPage';
 import { AuthContext } from '../../contexts/AuthContext';
 import type { AuthContextProps } from '../../types/index';
-import { CRISIS_NUMBERS, CRISIS_RESOURCES, CRISIS_TEL } from '../../config/crisisResources';
+import { CRISIS_LINKS, CRISIS_NUMBERS, CRISIS_RESOURCES, CRISIS_TEL } from '../../config/crisisResources';
+import CrisisAlert from '../../components/CrisisAlert';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 vi.mock('../../utils/logger', () => ({ logger: { error: vi.fn(), debug: vi.fn(), warn: vi.fn() } }));
 const { getContactsMock } = vi.hoisted(() => ({ getContactsMock: vi.fn() }));
@@ -187,3 +190,73 @@ describe('your own emergency contacts', () => {
     expect(getContactsMock).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * Jourhavande medmänniska is 08-702 16 80 (1177, Mind).
+ *
+ * Was: crisisResources.ts gave a number that is not Jourhavande
+ * medmänniska's, and CrisisAlert, the dialog shown on a crisis signal, wrote
+ * the same wrong number by hand, along with every other number it showed; its Mind button
+ * went to mind.se's front page, not the chat.
+ * Now: the number and its tel: link are correct in the one config, and
+ * CrisisAlert takes every number and link from it.
+ */
+describe('Jourhavande medmänniska', () => {
+  it('is 08-702 16 80 and dials that number', () => {
+    expect(CRISIS_NUMBERS.companion).toBe('08-702 16 80');
+    expect(CRISIS_TEL.companion).toBe('tel:08-7021680');
+  });
+
+  it('is offered on the crisis page with that number', () => {
+    const { container } = renderPage();
+
+    const links = container.querySelectorAll(`a[href="${CRISIS_TEL.companion}"]`);
+    expect(links.length).toBeGreaterThan(0);
+    expect(container.textContent).toContain('08-702 16 80');
+  });
+});
+
+describe('the crisis alert dialog', () => {
+  const renderAlert = () =>
+    render(
+      <I18nextProvider i18n={i18n}>
+        <CrisisAlert isOpen onClose={() => {}} moodScore={2} />
+      </I18nextProvider>
+    );
+
+  it('dials only numbers from the crisis config, Jourhavande medmänniska included', () => {
+    const { container } = renderAlert();
+
+    const dialled = Array.from(container.querySelectorAll('a[href^="tel:"]')).map((a) => a.getAttribute('href'));
+    const known = Object.values(CRISIS_TEL) as string[];
+    expect(dialled.length).toBeGreaterThan(0);
+    expect(dialled.filter((href) => !known.includes(href ?? ''))).toEqual([]);
+    expect(dialled).toContain(CRISIS_TEL.companion);
+    expect(container.textContent).toContain(CRISIS_NUMBERS.companion);
+  });
+
+  it("takes Mind's chat link from the config", () => {
+    const { container } = renderAlert();
+
+    expect(container.querySelector(`a[href="${CRISIS_LINKS.mindChat}"]`)).not.toBeNull();
+  });
+});
+
+describe('the old Jourhavande medmänniska number', () => {
+  it('appears nowhere in the app', () => {
+    const root = resolve(__dirname, '../..');
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(tsx?|json)$/.test(name)) files.push(path);
+      }
+    };
+    walk(root);
+
+    const old = /702[\s-]?00[\s-]?20/;
+    expect(files.filter((file) => old.test(readFileSync(file, 'utf8')))).toEqual([]);
+  });
+});
+
