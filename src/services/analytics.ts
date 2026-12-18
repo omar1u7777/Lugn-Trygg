@@ -389,43 +389,43 @@ const trackWebVitals = () => {
   try {
     // Core Web Vitals
     import('web-vitals').then((webVitals: {
-      getCLS: (onReport: (metric: WebVitalMetric) => void) => void;
-      getFID: (onReport: (metric: WebVitalMetric) => void) => void;
-      getFCP: (onReport: (metric: WebVitalMetric) => void) => void;
-      getLCP: (onReport: (metric: WebVitalMetric) => void) => void;
-      getTTFB: (onReport: (metric: WebVitalMetric) => void) => void;
+      onCLS: (onReport: (metric: WebVitalMetric) => void) => void;
+      onINP: (onReport: (metric: WebVitalMetric) => void) => void;
+      onFCP: (onReport: (metric: WebVitalMetric) => void) => void;
+      onLCP: (onReport: (metric: WebVitalMetric) => void) => void;
+      onTTFB: (onReport: (metric: WebVitalMetric) => void) => void;
     }) => {
-      const { getCLS, getFID, getFCP, getLCP, getTTFB } = webVitals;
+      const { onCLS, onINP, onFCP, onLCP, onTTFB } = webVitals;
 
-      getCLS((metric: WebVitalMetric) => analytics.performance({
+      onCLS((metric: WebVitalMetric) => analytics.performance({
         name: 'CLS',
         value: metric.value,
         unit: metric.value.toString(),
         category: 'web-vitals',
       }));
 
-      getFID((metric: WebVitalMetric) => analytics.performance({
-        name: 'FID',
+      onINP((metric: WebVitalMetric) => analytics.performance({
+        name: 'INP',
         value: metric.value,
         unit: 'ms',
         category: 'web-vitals',
       }));
 
-      getFCP((metric: WebVitalMetric) => analytics.performance({
+      onFCP((metric: WebVitalMetric) => analytics.performance({
         name: 'FCP',
         value: metric.value,
         unit: 'ms',
         category: 'web-vitals',
       }));
 
-      getLCP((metric: WebVitalMetric) => analytics.performance({
+      onLCP((metric: WebVitalMetric) => analytics.performance({
         name: 'LCP',
         value: metric.value,
         unit: 'ms',
         category: 'web-vitals',
       }));
 
-      getTTFB((metric: WebVitalMetric) => analytics.performance({
+      onTTFB((metric: WebVitalMetric) => analytics.performance({
         name: 'TTFB',
         value: metric.value,
         unit: 'ms',
