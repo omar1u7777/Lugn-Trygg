@@ -1291,7 +1291,10 @@
     "networkError": "Kunne ikke koble til serveren. Sjekk internettforbindelsen.",
     "popupBlocked": "Popup ble blokkert. Tillat popups for dette nettstedet.",
     "popupClosed": "Innloggingsvinduet ble lukket. Prøv igjen.",
-    "popupCancelled": "Innloggingsvinduet ble avbrutt. Prøv igjen."
+    "popupCancelled": "Innloggingsvinduet ble avbrutt. Prøv igjen.",
+    "legalLinksLabel": "Juridisk informasjon",
+    "privacyLink": "Personvernerklæring",
+    "termsLink": "Brukervilkår"
   },
   "forgotPassword": {
     "title": "Tilbakestill passord",

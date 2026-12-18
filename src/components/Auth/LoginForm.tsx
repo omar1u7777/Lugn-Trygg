@@ -494,6 +494,24 @@ const LoginForm = () => {
           >
             {t('loginForm.forgotPassword', 'Glömt lösenord?')}
           </button>
+          <nav
+            aria-label={t('loginForm.legalLinksLabel', 'Juridisk information')}
+            className="flex justify-center gap-4 text-xs sm:text-sm"
+            data-testid="login-legal-links"
+          >
+            <Link
+              to="/privacy"
+              className="text-slate-500 dark:text-slate-400 hover:underline focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-sm"
+            >
+              {t('loginForm.privacyLink', 'Integritetspolicy')}
+            </Link>
+            <Link
+              to="/terms"
+              className="text-slate-500 dark:text-slate-400 hover:underline focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded-sm"
+            >
+              {t('loginForm.termsLink', 'Användarvillkor')}
+            </Link>
+          </nav>
         </div>
 
       {/* Forgot Password Modal */}
