@@ -220,8 +220,8 @@ class EmailService:
         <div class="footer">
             <p>Lugn & Trygg - Mental hälsa & välmående</p>
             <p>
-                <a href="https://lugn-trygg.vercel.app/privacy-policy.html" style="color: #667eea;">Integritetspolicy</a> |
-                <a href="https://lugn-trygg.vercel.app/terms-of-service.html" style="color: #667eea;">Användarvillkor</a>
+                <a href="https://lugn-trygg.vercel.app/privacy" style="color: #667eea;">Integritetspolicy</a> |
+                <a href="https://lugn-trygg.vercel.app/terms" style="color: #667eea;">Användarvillkor</a>
             </p>
             <p style="margin-top: 10px;">
                 © 2025 Lugn & Trygg. Alla rättigheter förbehållna.
@@ -831,8 +831,8 @@ Du får detta mail eftersom du aktiverat hälsovarningar i inställningarna.
         <div class="footer">
             <p>Lugn & Trygg - Mental hälsa & välmående</p>
             <p>
-                <a href="https://lugn-trygg.vercel.app/privacy-policy.html" style="color: #667eea;">Integritetspolicy</a> |
-                <a href="https://lugn-trygg.vercel.app/terms-of-service.html" style="color: #667eea;">Användarvillkor</a>
+                <a href="https://lugn-trygg.vercel.app/privacy" style="color: #667eea;">Integritetspolicy</a> |
+                <a href="https://lugn-trygg.vercel.app/terms" style="color: #667eea;">Användarvillkor</a>
             </p>
             <p style="margin-top: 10px;">
                 © 2025 Lugn & Trygg. Alla rättigheter förbehållna.
