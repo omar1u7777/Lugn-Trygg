@@ -396,12 +396,7 @@ const RegisterForm: React.FC = () => {
                 both rows read "Jag accepterar integritetspolicyn" — byte for
                 byte identical — while the validation message asked for "villkoren
                 OCH integritetspolicyn". `termsLink` already existed in every
-                locale; the wrong key was simply wired in.
-
-                Both still point at /privacy because no terms document exists on
-                any route. That is a content gap, not a code one, and it is worse
-                than it looks: /privacy is a settings panel behind auth, so a new
-                user cannot read either document before agreeing to it. */}
+                locale; the wrong key was simply wired in. */}
             <label htmlFor="accept-terms" className="flex items-start gap-3 cursor-pointer">
               <input
                 id="accept-terms"

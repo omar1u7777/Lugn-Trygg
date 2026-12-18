@@ -1,11 +1,11 @@
 # Lugn & Trygg
 
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev)
-[![Flask](https://img.shields.io/badge/Flask-3.0-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://typescriptlang.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](https://react.dev)
+[![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)](https://flask.palletsprojects.com)
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![License](https://img.shields.io/badge/License-Proprietary-red)](LICENSE)
 
 > A full-stack mental health platform for mood tracking, AI-powered insights, peer support, and personal wellness — built with React, Flask, and Firebase.
@@ -83,7 +83,7 @@ flowchart LR
 | Frontend | React 19, TypeScript, Vite | SPA with code-split lazy routes |
 | Styling | Tailwind CSS, Headless UI, Framer Motion | Responsive UI, dark mode, animations |
 | State | React Context (Auth, Theme, Subscription, i18n) | Global state without external libs |
-| Backend | Flask 3.1, Python 3.11+ | REST API with 34 blueprint modules |
+| Backend | Flask 3.1, Python 3.11+ | REST API split into 41 blueprints |
 | Database | Firebase Firestore | NoSQL document store (tested with 49 000+ seeded documents) |
 | Auth | Firebase Auth + custom JWT | Dual token system with refresh flow |
 | Cache | Redis 7 (prod) / in-memory (dev) | Rate limiting, session data |
@@ -141,7 +141,7 @@ flowchart LR
 | Framer Motion | 11.x | Animations |
 | Recharts | 3.x | Charts and data viz |
 | i18next | 26.x | Internationalisation |
-| Firebase JS SDK | 12.x | Client auth & realtime |
+| Firebase JS SDK | 13.x | Client auth & realtime |
 
 ### Backend
 
@@ -163,7 +163,7 @@ flowchart LR
 
 ### Prerequisites
 
-- **Node.js** 18+ and npm
+- **Node.js** 22+ and npm
 - **Python** 3.11+
 - A **Firebase** project with Firestore, Auth, and Storage enabled
 - *(Optional)* Redis 7+ for production-grade rate limiting
@@ -198,7 +198,7 @@ python main.py                 # http://localhost:5001
 ### 4. Full stack with Docker
 
 ```bash
-docker-compose up              # Frontend :3000, Backend :5001, Redis :6379
+docker-compose up              # Frontend :3000, Backend :5001, Redis (internal only)
 ```
 
 ---
@@ -208,7 +208,7 @@ docker-compose up              # Frontend :3000, Backend :5001, Redis :6379
 ```
 lugn-trygg/
 ├── src/                        # ── Frontend (React + TypeScript) ──
-│   ├── api/                    #   API client modules (33 files, one per domain)
+│   ├── api/                    #   API client modules per domain, plus the shared client
 │   ├── components/             #   UI components organised by feature
 │   │   ├── ui/                 #   Reusable primitives (Button, Card, Input, …)
 │   │   ├── Auth/               #   Login, Register, ForgotPassword, Consent
@@ -221,12 +221,12 @@ lugn-trygg/
 │   │   └── *.tsx               #   Feature hub pages (WellnessHub, SocialHub, …)
 │   ├── config/                 #   Environment config and validation
 │   ├── contexts/               #   React Context providers (Auth, Theme, Subscription)
-│   ├── features/               #   Feature modules (chat, gamification)
+│   ├── features/               #   Feature modules (consent, emergency, gamification, mood, …)
 │   ├── hooks/                  #   Custom React hooks
-│   ├── i18n/                   #   Internationalisation setup
+│   ├── i18n/                   #   i18next setup; locale JSON in locales/ (sv, en, no)
 │   ├── pages/                  #   Route-level page components
 │   ├── services/               #   Client-side services (analytics, PWA, offline)
-│   ├── translations/           #   Language JSON files (sv, en, no)
+│   ├── translations/           #   gettext catalogues (.po/.mo); not loaded by the app
 │   ├── types/                  #   TypeScript type definitions
 │   ├── utils/                  #   Utility functions (encryption, performance, …)
 │   ├── App.tsx                 #   Root component with route definitions
@@ -234,7 +234,7 @@ lugn-trygg/
 │
 ├── Backend/                    # ── Backend (Flask + Python) ──
 │   ├── src/
-│   │   ├── routes/             #   34 Flask blueprint modules
+│   │   ├── routes/             #   Flask blueprints, one module per domain
 │   │   ├── services/           #   Business logic (auth, AI, subscription, …)
 │   │   ├── models/             #   Data models and schemas
 │   │   ├── middleware/         #   Security headers, validation, CORS
@@ -434,7 +434,7 @@ Run the script again at any time to reset the account to its original data.
 
 ## API Overview
 
-The backend exposes **170+ endpoints** across 34 Flask blueprints:
+The backend exposes **280+ endpoints** across 41 Flask blueprints:
 
 | Blueprint | Prefix | Key Endpoints |
 |-----------|--------|---------------|
@@ -449,7 +449,7 @@ The backend exposes **170+ endpoints** across 34 Flask blueprints:
 | Challenges | `/api/v1/challenges` | Group challenges, contributions |
 | Peer Chat | `/api/v1/peer-chat` | Rooms, messages, presence |
 | Dashboard | `/api/v1/dashboard` | Aggregated user statistics |
-| Health | `/api/v1/health` | Readiness, liveness probes |
+| Health | `/api/health` | Readiness, liveness probes |
 | Privacy | `/api/v1/privacy` | Data export, deletion, consent |
 
 Full Swagger documentation is available at `/api/docs` when the backend is running.
