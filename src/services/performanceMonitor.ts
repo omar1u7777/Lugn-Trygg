@@ -38,7 +38,7 @@ const PERFORMANCE_BUDGETS: PerformanceBudget[] = [
   { resource: 'total-image-size', budget: 1000, unit: 'kb', current: 0, exceeded: false },
   { resource: 'first-contentful-paint', budget: 1800, unit: 'ms', current: 0, exceeded: false },
   { resource: 'largest-contentful-paint', budget: 2500, unit: 'ms', current: 0, exceeded: false },
-  { resource: 'first-input-delay', budget: 100, unit: 'ms', current: 0, exceeded: false },
+  { resource: 'interaction-to-next-paint', budget: 200, unit: 'ms', current: 0, exceeded: false },
   { resource: 'cumulative-layout-shift', budget: 0.1, unit: 'count', current: 0, exceeded: false },
 ];
 
@@ -60,33 +60,33 @@ const trackCoreWebVitals = () => {
 
   try {
     // Dynamically import web-vitals to avoid bundle bloat
-    import('web-vitals').then(({ getCLS, getFID, getFCP, getLCP, getTTFB }) => {
+    import('web-vitals').then(({ onCLS, onINP, onFCP, onLCP, onTTFB }) => {
       // Cumulative Layout Shift
-      getCLS((metric: WebVitalsMetric) => {
+      onCLS((metric: WebVitalsMetric) => {
         trackWebVitalsMetric(metric);
         checkPerformanceBudget('cumulative-layout-shift', metric.value);
       });
 
-      // First Input Delay
-      getFID((metric: WebVitalsMetric) => {
+      // Interaction to Next Paint
+      onINP((metric: WebVitalsMetric) => {
         trackWebVitalsMetric(metric);
-        checkPerformanceBudget('first-input-delay', metric.value);
+        checkPerformanceBudget('interaction-to-next-paint', metric.value);
       });
 
       // First Contentful Paint
-      getFCP((metric: WebVitalsMetric) => {
+      onFCP((metric: WebVitalsMetric) => {
         trackWebVitalsMetric(metric);
         checkPerformanceBudget('first-contentful-paint', metric.value);
       });
 
       // Largest Contentful Paint
-      getLCP((metric: WebVitalsMetric) => {
+      onLCP((metric: WebVitalsMetric) => {
         trackWebVitalsMetric(metric);
         checkPerformanceBudget('largest-contentful-paint', metric.value);
       });
 
       // Time to First Byte
-      getTTFB((metric: WebVitalsMetric) => {
+      onTTFB((metric: WebVitalsMetric) => {
         trackWebVitalsMetric(metric);
       });
     }).catch((error) => {

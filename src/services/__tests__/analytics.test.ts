@@ -11,11 +11,11 @@ vi.mock('../../utils/logger', () => ({
 
 // Mock web-vitals to prevent dynamic import issues
 vi.mock('web-vitals', () => ({
-  getCLS: vi.fn(),
-  getFID: vi.fn(),
-  getFCP: vi.fn(),
-  getLCP: vi.fn(),
-  getTTFB: vi.fn(),
+  onCLS: vi.fn(),
+  onINP: vi.fn(),
+  onFCP: vi.fn(),
+  onLCP: vi.fn(),
+  onTTFB: vi.fn(),
 }));
 
 import {
