@@ -1291,7 +1291,10 @@
     "networkError": "Could not connect to the server. Please check your internet connection.",
     "popupBlocked": "Popup blocked by browser. Please allow popups for this website or use email sign in instead.",
     "popupClosed": "Sign in window was closed. Please try again.",
-    "popupCancelled": "Sign in window was cancelled. Please try again."
+    "popupCancelled": "Sign in window was cancelled. Please try again.",
+    "legalLinksLabel": "Legal information",
+    "privacyLink": "Privacy policy",
+    "termsLink": "Terms of service"
   },
   "forgotPassword": {
     "title": "Reset Password",

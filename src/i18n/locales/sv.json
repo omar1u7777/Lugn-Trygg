@@ -1291,7 +1291,10 @@
     "popupClosed": "Inloggningsfönstret stängdes. Försök igen.",
     "popupCancelled": "Inloggningsfönstret avbröts. Försök igen.",
     "loginTitle": "Logga in",
-    "welcomeBack": "Välkommen tillbaka"
+    "welcomeBack": "Välkommen tillbaka",
+    "legalLinksLabel": "Juridisk information",
+    "privacyLink": "Integritetspolicy",
+    "termsLink": "Användarvillkor"
   },
   "forgotPassword": {
     "title": "Återställ Lösenord",
