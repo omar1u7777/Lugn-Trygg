@@ -67,24 +67,14 @@ class TelemetryLogger:
             pass
 
         # Best-effort Sentry forwarding — never let monitoring break the app.
-        # Uses the sentry_sdk 2.x API (is_initialized / new_scope); falls back
-        # to the 1.x Hub API only if the modern surface is unavailable.
         try:
             import sentry_sdk
-            if hasattr(sentry_sdk, "is_initialized"):
-                if sentry_sdk.is_initialized():
-                    with sentry_sdk.new_scope() as scope:
-                        scope.set_tag("telemetry_event", event)
-                        for k, v in safe.items():
-                            scope.set_extra(k, v)
-                        sentry_sdk.capture_message(f"[{event}] {message}", level="fatal")
-            else:  # pragma: no cover - legacy sentry_sdk 1.x path
-                if sentry_sdk.Hub.current.client is not None:
-                    with sentry_sdk.push_scope() as scope:
-                        scope.set_tag("telemetry_event", event)
-                        for k, v in safe.items():
-                            scope.set_extra(k, v)
-                        sentry_sdk.capture_message(f"[{event}] {message}", level="fatal")
+            if sentry_sdk.is_initialized():
+                with sentry_sdk.new_scope() as scope:
+                    scope.set_tag("telemetry_event", event)
+                    for k, v in safe.items():
+                        scope.set_extra(k, v)
+                    sentry_sdk.capture_message(f"[{event}] {message}", level="fatal")
         except Exception:
             pass
 

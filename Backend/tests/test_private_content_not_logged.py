@@ -13,12 +13,13 @@ an exception inside log_mood would have sent the note itself.
 import ast
 import logging
 import sys
+from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
-from sentry_sdk.consts import DEFAULT_OPTIONS
+import sentry_sdk
 from sentry_sdk.utils import event_from_exception
 
 from src.monitoring import sentry_config
@@ -171,6 +172,23 @@ def _exception_in_log_mood():
     raise AssertionError('unreachable')
 
 
+@contextmanager
+def _current_client(**options):
+    """Make a client with `options` current: sentry-sdk 3 builds events from
+    the current client's options rather than from options passed in."""
+    client = sentry_sdk.Client(
+        dsn='https://key@o0.ingest.sentry.io/0', auto_enabling_integrations=False, **options,
+    )
+    scope = sentry_sdk.get_global_scope()
+    previous = scope.client
+    scope.set_client(client)
+    try:
+        yield
+    finally:
+        scope.set_client(previous)
+        client.close()
+
+
 def _frame_vars(event):
     return [frame.get('vars') for value in event['exception']['values']
             for frame in value['stacktrace']['frames'] if frame.get('vars')]
@@ -182,16 +200,16 @@ def test_sentry_is_configured_not_to_read_local_variables(monkeypatch):
     monkeypatch.setattr(sentry_config.sentry_sdk, 'init', lambda **kwargs: options.update(kwargs))
 
     sentry_config.init_sentry()
-    event, _ = event_from_exception(_exception_in_log_mood(), client_options={**DEFAULT_OPTIONS, **options})
-
     assert options, 'init_sentry did not reach sentry_sdk.init'
+    with _current_client(data_collection=options['data_collection']):
+        event, _ = event_from_exception(_exception_in_log_mood())
+
     assert _frame_vars(event) == []
 
 
 def test_sentry_events_lose_any_local_variables_before_they_are_sent():
-    event, _ = event_from_exception(
-        _exception_in_log_mood(), client_options={**DEFAULT_OPTIONS, 'include_local_variables': True},
-    )
+    with _current_client(data_collection={'stack_frame_variables': True}):
+        event, _ = event_from_exception(_exception_in_log_mood())
     assert _frame_vars(event), 'the event carries no locals, so the filter has nothing to remove'
     event['threads'] = {'values': [{'stacktrace': {'frames': [{'function': 'log_mood', 'vars': {'note': NOTE}}]}}]}
 

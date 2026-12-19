@@ -4,13 +4,38 @@ Provides real-time error tracking, performance monitoring, and alerting.
 """
 import logging
 import os
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import sentry_sdk
 from sentry_sdk.integrations.flask import FlaskIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
 
+if TYPE_CHECKING:
+    from sentry_sdk._types import DataCollectionUserOptions
+
 logger = logging.getLogger(__name__)
+
+# What the SDK may collect on its own. sentry-sdk 3 replaced send_default_pii
+# with this option, and its defaults collect user identity, request bodies,
+# headers, cookies, query strings and frame variables. Every category is off;
+# the only thing kept is the source code around each frame, as before.
+# before_send_filter still scrubs events as a second line of defence.
+DATA_COLLECTION: 'DataCollectionUserOptions' = {
+    'user_info': False,
+    'cookies': {'mode': 'off'},
+    'http_headers': {'request': {'mode': 'off'}},
+    'http_bodies': [],
+    'url_query_params': {'mode': 'off'},
+    'graphql': {'document': False, 'variables': False},
+    'gen_ai': {'inputs': False, 'outputs': False},
+    'mcp': {'inputs': False, 'outputs': False},
+    'database_query_data': False,
+    'queues': False,
+    # An exception in log_mood would otherwise carry the user's note, and one
+    # in the chat their message. A stack trace without values is enough.
+    'stack_frame_variables': False,
+    'frame_context_lines': 5,
+}
 
 
 def _get_env_float(name: str, default: float, *, minimum: float = 0.0, maximum: float = 1.0) -> float:
@@ -85,10 +110,13 @@ def init_sentry(app=None):
     traces_sample_rate = _get_env_float('SENTRY_TRACES_SAMPLE_RATE', 0.1)
     profiles_sample_rate = _get_env_float('SENTRY_PROFILES_SAMPLE_RATE', 0.1)
 
-    # Configure logging integration
+    # Breadcrumbs from INFO, events from ERROR. level=None keeps Sentry Logs
+    # off: in sentry-sdk 3 `level` ships every log line at or above it to
+    # Sentry as a log, and the log lines carry user ids.
     logging_integration = LoggingIntegration(
-        level=logging.INFO,  # Capture info and above as breadcrumbs
-        event_level=logging.ERROR  # Send errors as events
+        level=None,
+        breadcrumb_level=logging.INFO,
+        event_level=logging.ERROR,
     )
 
     # CRITICAL FIX: Initialize Sentry with production-ready configuration
@@ -119,17 +147,21 @@ def init_sentry(app=None):
 
         sentry_sdk.init(
             dsn=sentry_dsn,
+            # Spans are named after the route pattern; sentry-sdk 3 removed
+            # transaction_style.
             integrations=[
-                FlaskIntegration(
-                    transaction_style='endpoint',  # Track by endpoint
-                ),
+                FlaskIntegration(),
                 logging_integration,
             ],
 
             # Performance Monitoring
             traces_sample_rate=traces_sample_rate,
-            profiles_sample_rate=profiles_sample_rate,
             traces_sampler=traces_sampler,  # Custom sampler for 10k users
+            # Transaction profiling was removed in sentry-sdk 3. Continuous
+            # profiling tied to sampled traces is the nearest equivalent, at
+            # the same rate. It samples once per process, not per trace.
+            profile_session_sample_rate=profiles_sample_rate,
+            profile_lifecycle='trace',
 
             # Release tracking
             release=os.getenv('SENTRY_RELEASE', 'lugn-trygg@1.0.0'),
@@ -137,21 +169,13 @@ def init_sentry(app=None):
             # Environment
             environment=environment,
 
-            # Additional options
-            send_default_pii=False,  # HIPAA compliance - don't send PII
-            # The SDK reads every frame's local variables by default, so an
-            # exception in log_mood would carry the user's note and one in the
-            # chat their message. A stack trace without values is enough.
-            include_local_variables=False,
+            data_collection=DATA_COLLECTION,
             attach_stacktrace=True,
             max_breadcrumbs=50,
 
             # CRITICAL FIX: Error filtering for production
             before_send=before_send_filter,
             before_breadcrumb=before_breadcrumb_filter,
-
-            # CRITICAL FIX: Performance monitoring for 10k users
-            enable_tracing=True,
         )
 
         logger.info("Sentry initialized for %s environment", environment)
@@ -296,7 +320,7 @@ def capture_exception(exception: Exception, context: dict[str, Any] | None = Non
         except Exception as e:
             capture_exception(e, {'user_id': user_id, 'operation': 'payment'})
     """
-    with sentry_sdk.push_scope() as scope:
+    with sentry_sdk.new_scope() as scope:
         if context:
             for key, value in context.items():
                 scope.set_context(key, value)
@@ -315,7 +339,7 @@ def capture_message(message: str, level: LogLevel = 'info', context: dict[str, A
         level: Severity level (debug, info, warning, error, fatal)
         context: Additional context dictionary
     """
-    with sentry_sdk.push_scope() as scope:
+    with sentry_sdk.new_scope() as scope:
         if context:
             for key, value in context.items():
                 scope.set_context(key, value)
@@ -356,28 +380,11 @@ def add_breadcrumb(message: str, category: str = 'info', level: LogLevel = 'info
         data=data or {}
     )
 
-# Performance monitoring helpers
-def start_transaction(name: str, op: str = 'http.server'):
-    """
-    Start a performance monitoring transaction.
-
-    Args:
-        name: Transaction name (e.g., 'POST /api/moods')
-        op: Operation type
-
-    Returns:
-        Transaction context manager
-
-    Example:
-        with start_transaction('process_payment'):
-            # Your code here
-            pass
-    """
-    return sentry_sdk.start_transaction(name=name, op=op)
-
+# Performance monitoring helpers. sentry-sdk 3 removed start_transaction:
+# a span started with no active parent becomes the root of a new trace.
 def start_span(operation: str, description: str | None = None):
     """
-    Start a performance span within a transaction.
+    Start a performance span, under the active span if there is one.
 
     Args:
         operation: Span operation (e.g., 'db.query')
@@ -391,7 +398,7 @@ def start_span(operation: str, description: str | None = None):
             # Database query here
             pass
     """
-    return sentry_sdk.start_span(op=operation, description=description)
+    return sentry_sdk.start_span(name=description or operation, attributes={'sentry.op': operation})
 
 # Health check function
 def sentry_health_check() -> dict[str, Any]:
